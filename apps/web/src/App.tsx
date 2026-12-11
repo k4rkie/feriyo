@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes, Navigate} from "react-router-dom";
 import Signup from "./pages/Signup";
 import Login from "./pages/Login";
 import AppLayout from "./layouts/AppLayout";
@@ -32,7 +32,7 @@ function App() {
             }}
           />
           <Routes>
-            <Route path="/" element={<Landing />} />
+            <Route path="/" element={<Navigate to="/listings" replace/>} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/login" element={<Login />} />
             <Route path="/" element={<AppLayout />}>
@@ -52,6 +52,7 @@ function App() {
                 <Route path="chats/:chatId" element={<Chats />} />
               </Route>
             </Route>
+            <Route path="*" element={<Navigate to="/listings" replace />} />
           </Routes>
         </SocketProvider>
       </AuthProvider>
