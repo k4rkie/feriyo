@@ -21,12 +21,10 @@ const newMessageSchema = z.object({
   message: z.string().min(1).max(2000),
 });
 
-export let io: Server;
-
 export const initSocket = (httpServer: HTTPServer) => {
-  io = new Server(httpServer, {
+  const io = new Server(httpServer, {
     cors: {
-      origin: process.env.FRONTEND_URL,
+      origin: process.env.FRONTEND_URL ?? "http://localhost:3000",
       methods: ["GET", "POST"],
       credentials: true,
     },
@@ -77,6 +75,12 @@ export const initSocket = (httpServer: HTTPServer) => {
       } catch {
         socket.emit("errorMessage", "Could not join this chat");
       }
+    });
+
+    socket.on("leaveRoom", (leaveRoomData: unknown) => {
+      const parsed = joinRoomSchema.safeParse(leaveRoomData);
+      if (!parsed.success) return;
+      socket.leave(parsed.data.roomId);
     });
 
     socket.on("newMessage", async (newMessageData: unknown) => {

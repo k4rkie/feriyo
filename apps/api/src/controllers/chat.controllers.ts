@@ -93,11 +93,8 @@ const getChatDataController = async (
   }
 };
 
-const newMessageController = async () => {};
-
 export {
   contactSellerController,
   getChatDataController,
-  newMessageController,
   getChatListController,
 };

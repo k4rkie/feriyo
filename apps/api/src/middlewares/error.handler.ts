@@ -12,7 +12,11 @@ const errorHandler = (
 
   const dbCode = err.code ?? err.cause?.code;
 
-  if (dbCode === "22P02") {
+  if (err.name === "MulterError") {
+    statusCode = 400;
+    message = err.message || "Invalid file upload";
+    errorName = "BadRequestError";
+  } else if (dbCode === "22P02") {
     statusCode = 400;
     message = "Invalid id format";
     errorName = "BadRequestError";

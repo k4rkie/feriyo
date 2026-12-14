@@ -7,7 +7,6 @@ import { Toaster } from "react-hot-toast";
 import CreateListing from "./pages/CreateListing";
 import Listings from "./pages/Listings";
 import ListingDetail from "./pages/ListingDetail";
-import Landing from "./pages/Landing";
 import UserProfile from "./pages/UserProfile";
 import EditListing from "./pages/EditListing";
 import MyListings from "./pages/MyListings";

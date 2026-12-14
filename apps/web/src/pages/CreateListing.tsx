@@ -262,6 +262,7 @@ function CreateListing() {
                 };
               });
               setPreviewImages((prev) => [...prev, ...images]);
+              e.target.value = "";
             }}
           />
           <button
@@ -296,7 +297,7 @@ function CreateListing() {
                         ),
                       );
                     }}
-                    className="absolute top-1 right-1 h-6 w-6 rounded-full bg-black/70 text-white text-xs font-bold opacity-0 transition-opacity duration-200 hover:opacity-100"
+                    className="absolute top-1 right-1 h-6 w-6 rounded-full bg-black/80 text-white text-xs font-bold opacity-90 transition-opacity duration-200 hover:opacity-100 cursor-pointer"
                   >
                     ×
                   </button>

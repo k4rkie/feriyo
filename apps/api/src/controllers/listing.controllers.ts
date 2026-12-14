@@ -14,7 +14,6 @@ import {
   getListingsQuerySchema,
   makeOfferSchema,
 } from "../validators/listings.validator.js";
-import { NotFoundError, UnauthorizedError } from "../errors/index.js";
 
 const getListingsController = async (
   req: Request,
@@ -99,14 +98,6 @@ const getListingByIdController = async (
       error: null,
     });
   } catch (error) {
-    if (error instanceof NotFoundError) {
-      return res.status(error.statusCode).json({
-        success: false,
-        message: "Listing fetch Error",
-        data: null,
-        error: error.message,
-      });
-    }
     next(error);
   }
 };
@@ -150,30 +141,7 @@ const editListingController = async (
       error: null,
     });
   } catch (error) {
-    if (error instanceof NotFoundError) {
-      return res.status(error.statusCode).json({
-        success: false,
-        message: "Listing Editing Error",
-        data: null,
-        error: error.message,
-      });
-    }
-
-    if (error instanceof UnauthorizedError) {
-      return res.status(error.statusCode).json({
-        success: false,
-        message: "Listing Editing Error",
-        data: null,
-        error: error.message,
-      });
-    }
-
-    return res.status(500).json({
-      success: false,
-      message: "Something went wrong",
-      data: null,
-      error: null,
-    });
+    next(error);
   }
 };
 
@@ -193,29 +161,7 @@ const deleteListingContorller = async (
       error: null,
     });
   } catch (error) {
-    if (error instanceof NotFoundError) {
-      return res.status(error.statusCode).json({
-        success: false,
-        message: "Listing Deletion Error",
-        data: null,
-        error: error.message,
-      });
-    }
-
-    if (error instanceof UnauthorizedError) {
-      return res.status(error.statusCode).json({
-        success: false,
-        message: "Listing Deletion Error",
-        data: null,
-        error: error.message,
-      });
-    }
-    return res.status(500).json({
-      success: false,
-      message: "Something went wrong",
-      data: null,
-      error: null,
-    });
+    next(error);
   }
 };
 
@@ -235,20 +181,7 @@ const getMyListings = async (
       error: null,
     });
   } catch (error) {
-    if (error instanceof NotFoundError) {
-      return res.status(error.statusCode).json({
-        success: false,
-        message: "Listing Fetch Error",
-        data: null,
-        error: error.message,
-      });
-    }
-    return res.status(500).json({
-      success: false,
-      message: "Something went wrong",
-      data: null,
-      error: null,
-    });
+    next(error);
   }
 };
 

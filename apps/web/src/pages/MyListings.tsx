@@ -25,17 +25,21 @@ function MyListings() {
   const auth = useAuth();
 
   useEffect(() => {
+    if (auth.isAuthLoading || !auth.accessToken) return;
+
     const fetchListings = async () => {
+      setLoading(true);
       try {
         const response = await fetch(
           `${import.meta.env.VITE_BASE_BACKEND_URL}/api/listings/me`,
           {
             method: "GET",
-          credentials: "include",
-          headers: {
-            Authorization: `Bearer ${auth.accessToken}`,
+            credentials: "include",
+            headers: {
+              Authorization: `Bearer ${auth.accessToken}`,
+            },
           },
-        });
+        );
         const result = await response.json();
         if (!response.ok) {
           toast.error(result.message || "Failed to load listings");
@@ -49,7 +53,7 @@ function MyListings() {
       }
     };
     fetchListings();
-  }, [auth.accessToken, auth.user?.userId]);
+  }, [auth.accessToken, auth.isAuthLoading, auth.user?.userId]);
 
   if (!auth.isAuthLoading && !auth.user) {
     return <Navigate to="/login" replace />;

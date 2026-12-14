@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { useState, useRef, useEffect } from "react";
 import { useAuth } from "../context/auth-context";
 import { useForm, type SubmitHandler } from "react-hook-form";
@@ -106,10 +106,13 @@ function EditProfile() {
     }
   };
 
-  // Simple placeholder if no image is uploaded
   const defaultAvatarUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(
     auth.user?.username || "User",
   )}&background=4f46e5&color=fff&size=128`;
+
+  if (!auth.isAuthLoading && !auth.user) {
+    return <Navigate to="/login" replace />;
+  }
 
   return (
     <div className="max-w-xl mx-auto py-10 px-4">

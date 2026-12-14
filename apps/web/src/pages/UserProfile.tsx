@@ -37,7 +37,7 @@ type UserListings = {
     | "vehicle"
     | "others";
   condition: "new" | "good" | "fair" | "old";
-  status: "available" | "pending" | "sold";
+  status: "available" | "sold";
   listingId: string;
   title: string;
   description: string | null;

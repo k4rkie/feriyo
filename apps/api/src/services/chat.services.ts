@@ -1,4 +1,4 @@
-import { eq, and, or, asc, gt, inArray, max } from "drizzle-orm";
+import { eq, and, or, asc, inArray, max } from "drizzle-orm";
 import { db } from "../db/db.js";
 import { chatsTable, listingsTable, messagesTable } from "../db/schema.js";
 import { contactSellerInput } from "../validators/chat.validator.js";
@@ -163,11 +163,7 @@ const getChatData = async (chatId: string, userId: string) => {
         columns: { userId: true, username: true, avatarUrl: true },
       },
       offers: {
-        where: (offers, { and, eq, gt }) =>
-          and(
-            eq(offers.status, "pending"),
-            gt(offers.expireAt, new Date()),
-          ),
+        where: (offers, { eq }) => eq(offers.status, "pending"),
         limit: 1,
       },
     },

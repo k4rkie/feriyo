@@ -53,13 +53,14 @@ const editListingSchema = z.object({
   description: z.string().max(1024, "Description too long"),
   price: z.coerce
     .number("Price must be a number")
+    .int("Price must be a whole number")
     .min(1, "Please enter a price"),
   category: z.enum(
     ["electronics", "education", "fashion", "furniture", "vehicle", "others"],
     "Invalid option",
   ),
   condition: z.enum(["new", "good", "fair", "old"], "Invalid option"),
-  locationName: z.string().min(1, "Please enter the location"),
+  locationName: z.string().trim().min(1, "Please enter the location"),
   isSold: z.boolean("Value must be a boolean"),
   newListingImages: z
     .array(

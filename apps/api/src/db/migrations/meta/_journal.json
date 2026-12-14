@@ -50,6 +50,13 @@
       "when": 1792765599885,
       "tag": "0006_blushing_spiral",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797166708127,
+      "tag": "0007_silky_dragon_lord",
+      "breakpoints": true
     }
   ]
 }

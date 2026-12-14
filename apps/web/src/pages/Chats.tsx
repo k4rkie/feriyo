@@ -44,7 +44,6 @@ type Offer = {
   status: "pending" | "accepted" | "rejected" | "cancelled";
   price: number;
   createdAt: string;
-  expireAt: string;
 };
 
 type ChatData = {
@@ -86,16 +85,13 @@ type newMessageObj = {
   chatId: string;
 };
 
-type joinRoomData = {
-  roomId: string;
-};
-
 function Chats() {
   const { chatId } = useParams();
   const [chatList, setChatList] = useState<ChatListItem[]>([]);
   const [chatData, setChatData] = useState<ChatData | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isOfferSubmitting, setIsOfferSubmitting] = useState(false);
   const { socket, isConnected } = useSocket();
   const messageInputRef = useRef<HTMLInputElement>(null);
   const auth = useAuth();
@@ -148,12 +144,28 @@ function Chats() {
     }
   }, [auth.accessToken, auth.isAuthLoading, auth.user, BASE_URL]);
 
+  const refreshChatData = async (targetChatId: string) => {
+    if (!auth.accessToken) return;
+    const url = new URL(`api/chats/${targetChatId}`, BASE_URL);
+    const response = await fetch(url, {
+      method: "GET",
+      credentials: "include",
+      headers: {
+        Authorization: `Bearer ${auth.accessToken}`,
+      },
+    });
+    const result = await response.json();
+    if (!response.ok) return;
+    setChatData(result.data.chatData);
+    setMessages(result.data.messages);
+  };
+
   useEffect(() => {
-    if (auth.isAuthLoading || !auth.user || !chatId) return;
+    if (auth.isAuthLoading || !auth.user || !chatId || !auth.accessToken) return;
+    let isCancelled = false;
+
     async function fetchChatData() {
-      setIsLoading(true);
-      const endPoint = `api/chats/${chatId}`;
-      const url = new URL(endPoint, BASE_URL);
+      const url = new URL(`api/chats/${chatId}`, BASE_URL);
       try {
         const response = await fetch(url, {
           method: "GET",
@@ -163,6 +175,7 @@ function Chats() {
           },
         });
         const result = await response.json();
+        if (isCancelled) return;
         if (!response.ok) {
           toast.error(result.message || "Failed to load chat");
           return;
@@ -170,28 +183,27 @@ function Chats() {
         setChatData(result.data.chatData);
         setMessages(result.data.messages);
       } catch {
-        toast.error("Failed to load chat");
-      } finally {
-        setIsLoading(false);
+        if (!isCancelled) {
+          toast.error("Failed to load chat");
+        }
       }
     }
-    fetchChatData();
 
-    if (isConnected && socket) {
-      const joinRoomData: joinRoomData = {
-        roomId: chatId,
-      };
-      socket.emit("joinRoom", joinRoomData);
-    }
-  }, [
-    BASE_URL,
-    chatId,
-    auth.accessToken,
-    auth.isAuthLoading,
-    auth.user,
-    isConnected,
-    socket,
-  ]);
+    fetchChatData();
+    return () => {
+      isCancelled = true;
+    };
+  }, [BASE_URL, auth.accessToken, auth.isAuthLoading, auth.user, chatId]);
+
+  useEffect(() => {
+    if (!socket || !isConnected || !chatId) return;
+
+    socket.emit("joinRoom", { roomId: chatId });
+
+    return () => {
+      socket.emit("leaveRoom", { roomId: chatId });
+    };
+  }, [socket, isConnected, chatId]);
 
   function handleSendMessage(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -216,76 +228,31 @@ function Chats() {
     if (!socket || !isConnected) {
       return;
     }
+
     const handleNewMessage = (newMessageObj: Message) => {
+      if (newMessageObj.chatId !== chatId) return;
       setMessages((prev) => [...prev, newMessageObj]);
     };
-    socket.on("newMessage", handleNewMessage);
-
-    const handleOfferUpdated = () => {
-      // Refresh chat data and messages
-      if (chatId) {
-        const fetchChatData = async () => {
-          const endPoint = `api/chats/${chatId}`;
-          const url = new URL(endPoint, BASE_URL);
-          const response = await fetch(url, {
-            method: "GET",
-            credentials: "include",
-            headers: {
-              Authorization: `Bearer ${auth.accessToken}`,
-            },
-          });
-          const result = await response.json();
-          if (!response.ok) return;
-          setChatData(result.data.chatData);
-          setMessages(result.data.messages);
-        };
-        fetchChatData();
-      }
-    };
-    socket.on("offerUpdated", handleOfferUpdated);
 
     const handleSocketError = (message: string) => {
       toast.error(message || "Chat connection error");
     };
-    socket.on("errorMessage", handleSocketError);
 
-    const handleOfferCreated = () => {
-      if (chatId) {
-        const fetchChatData = async () => {
-          const endPoint = `api/chats/${chatId}`;
-          const url = new URL(endPoint, BASE_URL);
-          const response = await fetch(url, {
-            method: "GET",
-            credentials: "include",
-            headers: {
-              Authorization: `Bearer ${auth.accessToken}`,
-            },
-          });
-          const result = await response.json();
-          if (!response.ok) return;
-          setChatData(result.data.chatData);
-          setMessages(result.data.messages);
-        };
-        fetchChatData();
-      }
-    };
-    socket.on("offerCreated", handleOfferCreated);
+    socket.on("newMessage", handleNewMessage);
+    socket.on("errorMessage", handleSocketError);
 
     return () => {
       socket.off("newMessage", handleNewMessage);
-      socket.off("offerUpdated", handleOfferUpdated);
-      socket.off("offerCreated", handleOfferCreated);
       socket.off("errorMessage", handleSocketError);
     };
-  }, [socket, isConnected, chatId, auth.accessToken, BASE_URL]);
+  }, [socket, isConnected, chatId]);
 
   async function handleUpdateOfferStatus(
     offerId: string,
     status: "accepted" | "rejected" | "cancelled",
   ) {
-    setIsLoading(true);
-    const endPoint = `api/offers/${offerId}/status`;
-    const url = new URL(endPoint, BASE_URL);
+    setIsOfferSubmitting(true);
+    const url = new URL(`api/offers/${offerId}/status`, BASE_URL);
 
     try {
       const response = await fetch(url, {
@@ -308,27 +275,12 @@ function Chats() {
       toast.success(result.message || `Offer ${status} successfully`);
 
       if (chatId) {
-        const fetchChatData = async () => {
-          const endPoint = `api/chats/${chatId}`;
-          const url = new URL(endPoint, BASE_URL);
-          const response = await fetch(url, {
-            method: "GET",
-            credentials: "include",
-            headers: {
-              Authorization: `Bearer ${auth.accessToken}`,
-            },
-          });
-          const result = await response.json();
-          if (!response.ok) return;
-          setChatData(result.data.chatData);
-          setMessages(result.data.messages);
-        };
-        fetchChatData();
+        await refreshChatData(chatId);
       }
     } catch {
       toast.error("Something went wrong");
     } finally {
-      setIsLoading(false);
+      setIsOfferSubmitting(false);
     }
   }
 
@@ -337,27 +289,26 @@ function Chats() {
     price: number,
   ) {
     e.preventDefault();
-    setIsLoading(true);
+    setIsOfferSubmitting(true);
     setPriceError(null);
 
     if (!chatData || !chatId) {
       setPriceError("Chat is still loading");
-      setIsLoading(false);
+      setIsOfferSubmitting(false);
       return;
     }
     if (price === undefined || isNaN(price) || !Number.isInteger(price)) {
       setPriceError("Please enter a valid whole number price");
-      setIsLoading(false);
+      setIsOfferSubmitting(false);
       return;
     }
     if (price <= 0) {
       setPriceError("Price must be greater than 0");
-      setIsLoading(false);
+      setIsOfferSubmitting(false);
       return;
     }
 
-    const endPoint = `api/listings/${chatData.listingId}/offer`;
-    const url = new URL(endPoint, BASE_URL);
+    const url = new URL(`api/listings/${chatData.listingId}/offer`, BASE_URL);
 
     try {
       const response = await fetch(url, {
@@ -407,25 +358,11 @@ function Chats() {
       const result = await response.json();
       toast.success(result.message || "Offer made successfully");
 
-      // Refresh chat data and messages
       if (chatId) {
-        const fetchChatData = async () => {
-          const endPoint = `api/chats/${chatId}`;
-          const url = new URL(endPoint, BASE_URL);
-          const response = await fetch(url, {
-            method: "GET",
-            credentials: "include",
-            headers: {
-              Authorization: `Bearer ${auth.accessToken}`,
-            },
-          });
-          const result = await response.json();
-          if (!response.ok) return;
-          setChatData(result.data.chatData);
-          setMessages(result.data.messages);
-        };
-        fetchChatData();
+        await refreshChatData(chatId);
       }
+      setPriceError(null);
+      setIsMakeModalOfferOpen(false);
     } catch (err) {
       if (err instanceof TypeError) {
         toast.error("Network error. Please check your connection.");
@@ -433,9 +370,7 @@ function Chats() {
         toast.error("Something went wrong. Please try again.");
       }
     } finally {
-      setPriceError(null);
-      setIsMakeModalOfferOpen(false);
-      setIsLoading(false);
+      setIsOfferSubmitting(false);
     }
   }
 
@@ -533,7 +468,7 @@ function Chats() {
       {/* Main Chat Window */}
       {chatId ? (
         <div className="flex-1 flex flex-col bg-[#0D0D0D]">
-          {chatData ? (
+          {chatData && chatData.chatId === chatId ? (
             <>
               {/* Chat Header */}
               <div className="p-4 border-b border-[#2A2A2A] flex items-center justify-between bg-[#111111]">
@@ -553,7 +488,11 @@ function Chats() {
                   />
                   <div>
                     <Link
-                      to={`/users/${chatData.seller.username}`}
+                      to={`/users/${
+                        chatData.seller.username !== auth.user?.username
+                          ? chatData.seller.username
+                          : chatData.buyer.username
+                      }`}
                       className="font-semibold cursor-pointer"
                     >
                       {chatData.seller.username !== auth.user?.username
@@ -612,37 +551,40 @@ function Chats() {
                   <div className="flex items-center gap-2">
                     {chatData.offers[0].proposedBy === auth.user?.userId ? (
                       <button
+                        disabled={isOfferSubmitting}
                         onClick={() =>
                           handleUpdateOfferStatus(
                             chatData.offers[0].offerId,
                             "cancelled",
                           )
                         }
-                        className="px-4 py-1.5 bg-[#2A2A2A] hover:bg-[#3A3A3A] text-xs font-bold rounded-lg transition-all cursor-pointer"
+                        className="px-4 py-1.5 bg-[#2A2A2A] hover:bg-[#3A3A3A] text-xs font-bold rounded-lg transition-all cursor-pointer disabled:opacity-50"
                       >
                         Cancel Offer
                       </button>
                     ) : (
                       <>
                         <button
+                          disabled={isOfferSubmitting}
                           onClick={() =>
                             handleUpdateOfferStatus(
                               chatData.offers[0].offerId,
                               "rejected",
                             )
                           }
-                          className="px-4 py-1.5 bg-[#2A2A2A] hover:bg-[#3A3A3A] text-xs font-bold rounded-lg transition-all cursor-pointer"
+                          className="px-4 py-1.5 bg-[#2A2A2A] hover:bg-[#3A3A3A] text-xs font-bold rounded-lg transition-all cursor-pointer disabled:opacity-50"
                         >
                           Reject
                         </button>
                         <button
+                          disabled={isOfferSubmitting}
                           onClick={() =>
                             handleUpdateOfferStatus(
                               chatData.offers[0].offerId,
                               "accepted",
                             )
                           }
-                          className="px-4 py-1.5 bg-[#2ACFCF] hover:bg-[#26BABA] text-[#111111] text-xs font-bold rounded-lg transition-all cursor-pointer"
+                          className="px-4 py-1.5 bg-[#2ACFCF] hover:bg-[#26BABA] text-[#111111] text-xs font-bold rounded-lg transition-all cursor-pointer disabled:opacity-50"
                         >
                           Accept
                         </button>
@@ -783,7 +725,7 @@ function Chats() {
                 isModalOpen={isMakeModalOfferOpen}
                 setIsModalOpen={setIsMakeModalOfferOpen}
                 onConfirm={handleMakeOffer}
-                isLoading={isLoading}
+                isLoading={isOfferSubmitting}
                 priceError={priceError}
                 setPriceError={setPriceError}
               />

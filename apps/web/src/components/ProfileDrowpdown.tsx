@@ -17,7 +17,7 @@ function ProfileDrowpdown({ setShowDropdown }: Prop) {
       <ul>
         <li>
           <Link
-            to={`users/${auth.user?.username}`}
+            to={`/users/${auth.user?.username}`}
             className="block px-4 py-2 hover:bg-[#1A1A1A]"
             onClick={() => setShowDropdown(false)}
           >

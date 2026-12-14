@@ -170,7 +170,6 @@ const offersTable = pgTable(
     status: offerStatusEnum("status").notNull(),
     price: integer("price").notNull(),
     createdAt: timestamp("created_at").defaultNow(),
-    expireAt: timestamp("expire_at").notNull(),
   },
   (table) => [
     check("price_check", sql`${table.price} > 0`),
@@ -178,7 +177,6 @@ const offersTable = pgTable(
       .on(table.chatId)
       .where(sql`${table.status} = 'pending'`),
     index("offers_chat_id_status_idx").on(table.chatId, table.status),
-    index("offers_status_expire_at_idx").on(table.status, table.expireAt),
   ],
 );
 

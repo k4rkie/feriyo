@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, sql } from "drizzle-orm";
 import { db } from "../db/db.js";
 import {
   chatsTable,
@@ -17,8 +17,6 @@ import {
   UnauthorizedError,
   BadRequestError,
 } from "../errors/index.js";
-import { io } from "../chat/chat.js";
-import { expireOffers } from "./offer.services.js";
 import { uploadImage } from "../utils/cloudinary.js";
 
 type queryParams = {
@@ -38,9 +36,7 @@ const getListings = async (queryParams: queryParams) => {
   const { category, search, page } = queryParams;
   const pageSize = 32;
 
-  await expireOffers();
-
-  const filters = [inArray(listingsTable.status, ["available", "pending"])];
+  const filters = [eq(listingsTable.status, "available")];
 
   if (category) {
     filters.push(eq(listingsTable.category, category));
@@ -194,10 +190,16 @@ const editListing = async (
     throw new UnauthorizedError(`You are not allowed to edit this listing`);
   }
 
-  let { imageUrls } = existingListing;
+  let imageUrls = existingListing.imageUrls.filter(
+    (url) => !removedListingImages.includes(url),
+  );
 
-  for (let image of removedListingImages) {
-    imageUrls = imageUrls.filter((url) => url !== image);
+  const totalImages = imageUrls.length + newListingImages.length;
+  if (totalImages < 1) {
+    throw new BadRequestError("At least one image is required");
+  }
+  if (totalImages > 5) {
+    throw new BadRequestError("Maximum 5 images allowed");
   }
 
   const newImageUrls = await Promise.all(
@@ -276,8 +278,6 @@ const makeOffer = async (
 ) => {
   const { chatId, price } = offerDetails;
 
-  await expireOffers();
-
   const [chat] = await db
     .select()
     .from(chatsTable)
@@ -318,22 +318,8 @@ const makeOffer = async (
         proposedBy: userId,
         price,
         status: "pending",
-        expireAt: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours from now
       })
       .returning();
-
-    await db
-      .update(listingsTable)
-      .set({
-        status: "pending",
-      })
-      .where(eq(listingsTable.listingId, listingId));
-
-    if (io) {
-      io.to(chatId).emit("offerCreated", {
-        offer: newoffer,
-      });
-    }
 
     return newoffer;
   } catch (err) {

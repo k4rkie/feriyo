@@ -125,15 +125,16 @@ function EditListing() {
       const result = await response.json();
 
       if (!response.ok) {
-        if (result.error) {
+        if (result.error && typeof result.error === "object") {
           Object.entries(result.error).forEach(([fieldName, messages]) => {
             setError(fieldName as keyof editListingInput, {
               message: (messages as string[])[0],
             });
           });
         } else {
+          toast.error(result.message || "An error occurred");
           setError("root", {
-            message: result.message || "An error occured",
+            message: result.message || "An error occurred",
           });
         }
         return;
@@ -252,7 +253,7 @@ function EditListing() {
               <select
                 {...register("category")}
                 id="category"
-                defaultValue="Others"
+                defaultValue="others"
                 className="w-full px-4 py-2 rounded-md border border-[#2A2A2A] bg-[#1A1A1A] text-[#E5E5E5] placeholder:text-[#A1A1A1] appearance-none focus:outline-none focus:ring-0"
               >
                 <option value="electronics">Electronics</option>
@@ -279,7 +280,7 @@ function EditListing() {
               <select
                 {...register("condition")}
                 id="condition"
-                defaultValue="New"
+                defaultValue="new"
                 className="w-full px-4 py-2 rounded-md border border-[#2A2A2A] bg-[#1A1A1A] text-[#E5E5E5] placeholder:text-[#A1A1A1] appearance-none focus:outline-none focus:ring-0"
               >
                 <option value="new">New</option>
@@ -318,6 +319,7 @@ function EditListing() {
                   };
                 });
                 setPreviewImages((prev) => [...prev, ...images]);
+                e.target.value = "";
               }}
             />
             <button
@@ -362,7 +364,7 @@ function EditListing() {
                           ),
                         );
                       }}
-                      className="absolute top-1 right-1 h-6 w-6 rounded-full bg-black/70 text-white text-xs font-bold opacity-0 transition-opacity duration-200 hover:opacity-100"
+                      className="absolute top-1 right-1 h-6 w-6 rounded-full bg-black/80 text-white text-xs font-bold opacity-90 transition-opacity duration-200 hover:opacity-100 cursor-pointer"
                     >
                       ×
                     </button>
