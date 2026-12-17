@@ -13,9 +13,6 @@
 - **Haggle** — buyers can send a price offer inside the chat. The seller can accept or reject it. Offers expire after a while, and only one open offer can exist in a conversation at a time.
 - **Have a profile** — every user gets a public page with their avatar and their listings.
 
-> [!NOTE]  
-> This started as an early learning project and has since been cleaned up and hardened.
-
 ---
 
 ## Built with
@@ -48,7 +45,7 @@ The `shared/` package holds the input-checking rules (Zod), so the browser and t
 
 ---
 
-## Running it locally
+## Running it locally(for developement)
 
 Need Node.js 18+ and pnpm.
 
