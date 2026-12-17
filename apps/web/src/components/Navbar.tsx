@@ -2,17 +2,14 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   MagnifyingGlassIcon,
   ChatBubbleBottomCenterTextIcon,
-  BellIcon,
 } from "@heroicons/react/24/outline";
 import { useAuth } from "../context/auth-context";
 import ProfileDrowpdown from "./ProfileDrowpdown";
 import { useRef, useState } from "react";
-import Notifications from "./Notifications";
 import { getImageUrl } from "../utils/imageUrl";
 
 const Navbar = () => {
   const [showDropdown, setShowDropdown] = useState(false);
-  const [isNotiOpen, setIsNotiOpen] = useState(false);
   const navigate = useNavigate();
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -56,19 +53,11 @@ const Navbar = () => {
           <div className="flex items-center space-x-4 ">
             <button
               className="relative p-2 rounded hover:bg-[#1A1A1A] cursor-pointer"
-              onClick={() => setIsNotiOpen(!isNotiOpen)}
-            >
-              <BellIcon className="w-6 h-6" />
-              {/* <span className="absolute top-0 right-0 block w-2 h-2 rounded-full bg-[#FF9E67]"></span> */}
-            </button>
-            <button
-              className="relative p-2 rounded hover:bg-[#1A1A1A] cursor-pointer"
               onClick={() => {
                 navigate("/chats");
               }}
             >
               <ChatBubbleBottomCenterTextIcon className="w-6 h-6" />
-              {/* <span className="absolute top-0 right-0 block w-2 h-2 rounded-full bg-[#FF9E67]"></span> */}
             </button>
             <div
               title={auth.user.username}
