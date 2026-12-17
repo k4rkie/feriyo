@@ -93,7 +93,6 @@ const Navbar = () => {
           </Link>
         </>
       )}
-      <Notifications isNotiOpen={isNotiOpen} setIsNotiOpen={setIsNotiOpen} />
     </nav>
   );
 };
