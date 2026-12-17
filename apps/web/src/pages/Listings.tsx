@@ -111,25 +111,28 @@ function Listings() {
             ))}
           </section>
           <footer className="flex w-full justify-center">
-            <button
-              className="ml-2 px-3 py-2 rounded-md bg-[#2ACFCF] text-[#111111] hover:bg-[#26BABA] transition-colors duration-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              title="Prev"
-              onClick={() => goToPage(currentPage - 1)}
-              disabled={currentPage === 1}
-            >
-              {" < "}
-            </button>
-            <span className="ml-2 px-3 py-2 rounded-md border-1 bg-[#1A1A1A] text-[#E5E5E5] border-[#919191]">
-              {currentPage} / {totalPages}
-            </span>
-            <button
-              className="ml-2 px-3 py-2 rounded-md bg-[#2ACFCF] text-[#111111] hover:bg-[#26BABA] transition-colors duration-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              title="Next"
-              onClick={() => goToPage(currentPage + 1)}
-              disabled={currentPage >= totalPages}
-            >
-              {" > "}
-            </button>
+            {totalPages > 1 &&
+              <>
+                <button
+                  className="ml-2 px-3 py-2 rounded-md bg-[#2ACFCF] text-[#111111] hover:bg-[#26BABA] transition-colors duration-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  title="Prev"
+                  onClick={() => goToPage(currentPage - 1)}
+                  disabled={currentPage === 1}
+                >
+                  {" < "}
+                </button>
+                <span className="ml-2 px-3 py-2 rounded-md border-1 bg-[#1A1A1A] text-[#E5E5E5] border-[#919191]">
+                  {currentPage} / {totalPages}
+                </span>
+                <button
+                  className="ml-2 px-3 py-2 rounded-md bg-[#2ACFCF] text-[#111111] hover:bg-[#26BABA] transition-colors duration-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  title="Next"
+                  onClick={() => goToPage(currentPage + 1)}
+                  disabled={currentPage >= totalPages}
+                >
+                  {" > "}
+                </button>
+              </>}
           </footer>
         </>
       )}

@@ -380,7 +380,7 @@ function Chats() {
 
   if (isLoading) {
     return (
-      <div className="flex-1 flex items-center justify-center">
+      <div className="flex h-full w-full items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#2ACFCF]"></div>
         <span className="ml-3 text-[#6F767E]">Loading conversation...</span>
       </div>
