@@ -31,7 +31,11 @@ const signupController = async (req: Request, res: Response) => {
 
   try {
     const { otpCode, newUser } = await signUpUser(result.data);
-    await sendUserEmail({ to: newUser.email, purpose: "signup", code: otpCode });
+    await sendUserEmail({
+      to: newUser.email,
+      purpose: "signup",
+      code: otpCode,
+    });
     return res.status(201).json({
       success: true,
       message: "Account created. Check your email for verification",
@@ -220,7 +224,7 @@ const resendOtpController = async (req: Request, res: Response) => {
 
     return res.status(200).json({
       success: true,
-      message: "Verification code sent",
+      message: "If that email can receive codes, one has been sent",
       data: null,
       error: null,
     });
@@ -229,15 +233,6 @@ const resendOtpController = async (req: Request, res: Response) => {
 
     if (message.includes("Please wait")) {
       return res.status(429).json({
-        success: false,
-        message,
-        data: null,
-        error: null,
-      });
-    }
-
-    if (message.includes("User not found") || message.includes("already verified")) {
-      return res.status(400).json({
         success: false,
         message,
         data: null,

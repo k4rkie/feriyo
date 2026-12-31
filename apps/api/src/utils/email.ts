@@ -74,10 +74,13 @@ export const sendUserEmail = async (payload: EmailPayload) => {
   const { subject, html } = buildEmailContent(payload);
 
   const { error } = await resend.emails.send({
-    from: payload.from ?? "onboarding@resend.dev",
+    from:
+      payload.from ??
+      process.env.RESEND_FROM_EMAIL ??
+      "onboarding@resend.dev",
     to:
       process.env.NODE_ENV === "development"
-        ? "karkeekrish07@gmail.com"
+        ? (process.env.DEV_EMAIL ?? payload.to)
         : payload.to,
     subject,
     html,
