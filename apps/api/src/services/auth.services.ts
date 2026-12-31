@@ -5,6 +5,7 @@ import type { signupDataInput, loginDataInput } from "@feriyo/shared";
 import bcrypt from "bcrypt";
 import { and, eq, or, sql } from "drizzle-orm";
 import { generateAccessToken, generateRefreshToken } from "../utils/jwt.js";
+import { sendUserEmail } from "../utils/email.js";
 
 const signUpUser = async (signUpData: signupDataInput) => {
   const { username, email, password } = signUpData;
@@ -36,14 +37,14 @@ const signUpUser = async (signUpData: signupDataInput) => {
       userId: usersTable.userId,
       username: usersTable.username,
       email: usersTable.email,
-      isVerfied: usersTable.isVerified,
+      isVerified: usersTable.isVerified,
       avatarUrl: usersTable.avatarUrl,
     });
 
   const otpCode = randomInt(100000, 1_000_000).toString();
   const otpCodeHash = await bcrypt.hash(otpCode, 12);
 
-  const otpTableEntry = await db.insert(emailOptsTable).values({
+  await db.insert(emailOptsTable).values({
     email: newUser.email,
     codeHash: otpCodeHash,
     expiresAt: new Date(Date.now() + 10 * 60 * 1000),
@@ -62,6 +63,7 @@ const loginUser = async (loginData: loginDataInput) => {
       email: usersTable.email,
       avatarUrl: usersTable.avatarUrl,
       passwordHash: usersTable.passwordHash,
+      isVerified: usersTable.isVerified,
     })
     .from(usersTable)
     .where(eq(usersTable.email, email))
@@ -78,6 +80,10 @@ const loginUser = async (loginData: loginDataInput) => {
 
   if (!isPasswordValid) {
     throw new Error("Invalid email or password");
+  }
+
+  if (!existingUser.isVerified) {
+    throw new Error("Email not verified");
   }
 
   const loggedInUser = {
@@ -177,4 +183,62 @@ const verifyEmail = async (
   return { verifiedUser, accessToken, refreshToken };
 };
 
-export { signUpUser, loginUser, getUserInfo, verifyEmail };
+const resendEmail = async (
+  email: string,
+  purpose: "signup" | "login" = "signup",
+) => {
+  const [existingOtp] = await db
+    .select()
+    .from(emailOptsTable)
+    .where(eq(emailOptsTable.email, email))
+    .limit(1);
+
+  if (existingOtp && Date.now() - existingOtp.createdAt.getTime() < 60 * 1000) {
+    throw new Error("Please wait a minute before requesting another code");
+  }
+
+  const [existingUser] = await db
+    .select({
+      isVerified: usersTable.isVerified,
+    })
+    .from(usersTable)
+    .where(eq(usersTable.email, email))
+    .limit(1);
+
+  if (!existingUser) {
+    throw new Error("User not found");
+  }
+
+  if (existingUser.isVerified) {
+    throw new Error("Email is already verified");
+  }
+
+  const otpCode = randomInt(100000, 1_000_000).toString();
+  const otpCodeHash = await bcrypt.hash(otpCode, 12);
+  const now = new Date();
+
+  await db
+    .insert(emailOptsTable)
+    .values({
+      email,
+      codeHash: otpCodeHash,
+      purpose,
+      expiresAt: new Date(now.getTime() + 10 * 60 * 1000),
+      createdAt: now,
+    })
+    .onConflictDoUpdate({
+      target: emailOptsTable.email,
+      set: {
+        codeHash: otpCodeHash,
+        purpose,
+        attempts: 0,
+        consumedAt: null,
+        createdAt: now,
+        expiresAt: new Date(now.getTime() + 10 * 60 * 1000),
+      },
+    });
+
+  await sendUserEmail({ to: email, purpose, code: otpCode });
+};
+
+export { signUpUser, loginUser, getUserInfo, verifyEmail, resendEmail };

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/auth-context";
 import toast from "react-hot-toast";
 
@@ -18,8 +18,6 @@ function VerifyEmail() {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResending, setIsResending] = useState(false);
-
-  console.log("email", email);
 
   const handleVerify = async (e: FormEvent) => {
     e.preventDefault();
@@ -90,21 +88,7 @@ function VerifyEmail() {
   };
 
   if (!email) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="bg-[#111111] border border-[#2A2A2A] rounded-lg p-8 w-full max-w-md">
-          <h2 className="text-2xl font-semibold text-[#E5E5E5] mb-4 text-center">
-            Verify Email
-          </h2>
-          <p className="text-center text-[#A1A1A1]">
-            No email to verify.{" "}
-            <a href="/signup" className="text-[#2ACFCF] hover:underline">
-              Sign up
-            </a>
-          </p>
-        </div>
-      </div>
-    );
+    return <Navigate to="/signup" replace />;
   }
 
   return (

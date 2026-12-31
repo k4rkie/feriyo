@@ -3,12 +3,14 @@ import {
   signUpUserSchema,
   loginUserSchema,
   verifyEmailSchema,
+  resendEmailSchema,
 } from "@feriyo/shared";
 import {
   signUpUser,
   loginUser,
   getUserInfo,
   verifyEmail,
+  resendEmail,
 } from "../services/auth.services.js";
 import jwt, { JwtPayload } from "jsonwebtoken";
 import { generateAccessToken } from "../utils/jwt.js";
@@ -29,7 +31,7 @@ const signupController = async (req: Request, res: Response) => {
 
   try {
     const { otpCode, newUser } = await signUpUser(result.data);
-    sendUserEmail({ to: newUser.email, purpose: "signup", code: otpCode });
+    await sendUserEmail({ to: newUser.email, purpose: "signup", code: otpCode });
     return res.status(201).json({
       success: true,
       message: "Account created. Check your email for verification",
@@ -112,6 +114,17 @@ const loginController = async (req: Request, res: Response) => {
       "Invalid email or password",
     );
 
+    if (message.includes("Email not verified")) {
+      return res.status(403).json({
+        success: false,
+        message: "Email not verified",
+        data: null,
+        error: {
+          root: ["Please verify your email before logging in"],
+        },
+      });
+    }
+
     if (isEmailErrorOrPasswordError) {
       return res.status(401).json({
         success: false,
@@ -177,6 +190,58 @@ const verifyEmailContorller = async (req: Request, res: Response) => {
         message: "Verification failed",
         data: null,
         error: { root: [message] },
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+      data: null,
+      error: null,
+    });
+  }
+};
+
+const resendOtpController = async (req: Request, res: Response) => {
+  const result = resendEmailSchema.safeParse(req.body);
+
+  if (!result.success) {
+    const { fieldErrors } = result.error.flatten();
+    return res.status(400).json({
+      success: false,
+      message: "Validation Error",
+      data: null,
+      error: fieldErrors,
+    });
+  }
+
+  try {
+    await resendEmail(result.data.email);
+
+    return res.status(200).json({
+      success: true,
+      message: "Verification code sent",
+      data: null,
+      error: null,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+
+    if (message.includes("Please wait")) {
+      return res.status(429).json({
+        success: false,
+        message,
+        data: null,
+        error: null,
+      });
+    }
+
+    if (message.includes("User not found") || message.includes("already verified")) {
+      return res.status(400).json({
+        success: false,
+        message,
+        data: null,
+        error: null,
       });
     }
 
@@ -255,6 +320,7 @@ const logoutController = (req: Request, res: Response) => {
 export {
   signupController,
   verifyEmailContorller,
+  resendOtpController,
   loginController,
   refreshController,
   logoutController,
