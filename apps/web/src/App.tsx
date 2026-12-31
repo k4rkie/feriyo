@@ -1,6 +1,7 @@
 import { Route, Routes, Navigate} from "react-router-dom";
 import Signup from "./pages/Signup";
 import Login from "./pages/Login";
+import VerifyEmail from "./pages/VerifyEmail";
 import AppLayout from "./layouts/AppLayout";
 import { AuthProvider } from "./context/AuthProvider";
 import { Toaster } from "react-hot-toast";
@@ -34,6 +35,7 @@ function App() {
             <Route path="/" element={<Navigate to="/listings" replace/>} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/verify-email" element={<VerifyEmail />} />
             <Route path="/" element={<AppLayout />}>
               <Route path="listings" element={<Listings />} />
               <Route path="listings/create" element={<CreateListing />} />

@@ -38,4 +38,16 @@ const loginUserSchema = z.object({
 
 export type loginDataInput = z.infer<typeof loginUserSchema>;
 
-export { signUpUserSchema, loginUserSchema };
+const verifyEmailSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, "Email is required")
+    .email("Please enter a valid email")
+    .toLowerCase(),
+  code: z.string().trim().length(6, "Code must be 6 digits"),
+});
+
+export type verifyEmailInput = z.input<typeof verifyEmailSchema>;
+
+export { signUpUserSchema, loginUserSchema, verifyEmailSchema };

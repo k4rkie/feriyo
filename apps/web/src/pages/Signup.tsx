@@ -2,8 +2,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { signUpUserSchema, type signupDataInput } from "@feriyo/shared";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../context/auth-context";
-
 function Signup() {
   const {
     register,
@@ -13,18 +11,17 @@ function Signup() {
   } = useForm<signupDataInput>({ resolver: zodResolver(signUpUserSchema) });
   const navigate = useNavigate();
 
-  const auth = useAuth();
-
   const handleFormSubmit: SubmitHandler<signupDataInput> = async (data) => {
     try {
       const response = await fetch(
         `${import.meta.env.VITE_BASE_BACKEND_URL}/api/auth/signup`,
         {
           method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        },
+      );
 
       const result = await response.json();
 
@@ -42,8 +39,7 @@ function Signup() {
         }
         return;
       }
-      auth.login(result.data.user, result.data.accessToken);
-      navigate("/listings");
+      navigate("/verify-email", { state: { email: result.data.user.email } });
     } catch {
       setError("root", { message: "Something went wrong" });
     }
