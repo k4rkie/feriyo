@@ -205,12 +205,8 @@ const resendEmail = async (
     .where(eq(usersTable.email, email))
     .limit(1);
 
-  if (!existingUser) {
-    throw new Error("User not found");
-  }
-
-  if (existingUser.isVerified) {
-    throw new Error("Email is already verified");
+  if (!existingUser || existingUser.isVerified) {
+    return;
   }
 
   const otpCode = randomInt(100000, 1_000_000).toString();
