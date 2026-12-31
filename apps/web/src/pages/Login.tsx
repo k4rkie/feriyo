@@ -31,6 +31,11 @@ function Login() {
       const result = await response.json();
 
       if (!response.ok) {
+        if (result.message === "Email not verified") {
+          toast.error("Please verify your email before logging in");
+          navigate("/verify-email", { state: { email: data.email } });
+          return;
+        }
         if (result.error) {
           const [errMsg] = result.error.root;
           setError("root", { message: errMsg });

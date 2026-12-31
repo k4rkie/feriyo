@@ -50,4 +50,20 @@ const verifyEmailSchema = z.object({
 
 export type verifyEmailInput = z.input<typeof verifyEmailSchema>;
 
-export { signUpUserSchema, loginUserSchema, verifyEmailSchema };
+const resendEmailSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, "Email is required")
+    .email("Please enter a valid email")
+    .toLowerCase(),
+});
+
+export type resendEmailInput = z.input<typeof resendEmailSchema>;
+
+export {
+  signUpUserSchema,
+  loginUserSchema,
+  verifyEmailSchema,
+  resendEmailSchema,
+};
