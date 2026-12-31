@@ -1,12 +1,18 @@
 import { Request, Response } from "express";
-import { signUpUserSchema, loginUserSchema } from "@feriyo/shared";
+import {
+  signUpUserSchema,
+  loginUserSchema,
+  verifyEmailSchema,
+} from "@feriyo/shared";
 import {
   signUpUser,
   loginUser,
   getUserInfo,
+  verifyEmail,
 } from "../services/auth.services.js";
 import jwt, { JwtPayload } from "jsonwebtoken";
 import { generateAccessToken } from "../utils/jwt.js";
+import { sendUserEmail } from "../utils/email.js";
 
 const signupController = async (req: Request, res: Response) => {
   const result = signUpUserSchema.safeParse(req.body);
@@ -22,20 +28,12 @@ const signupController = async (req: Request, res: Response) => {
   }
 
   try {
-    const { newUser, accessToken, refreshToken } = await signUpUser(
-      result.data,
-    );
-    res.cookie("refreshToken", refreshToken, {
-      path: "/api/auth",
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 4 * 7 * 24 * 60 * 60 * 1000,
-    });
+    const { otpCode, newUser } = await signUpUser(result.data);
+    sendUserEmail({ to: newUser.email, purpose: "signup", code: otpCode });
     return res.status(201).json({
       success: true,
-      message: "User registered successfully",
-      data: { user: newUser, accessToken },
+      message: "Account created. Check your email for verification",
+      data: { user: newUser },
       error: null,
     });
   } catch (error) {
@@ -134,6 +132,63 @@ const loginController = async (req: Request, res: Response) => {
   }
 };
 
+const verifyEmailContorller = async (req: Request, res: Response) => {
+  const result = verifyEmailSchema.safeParse(req.body);
+
+  if (!result.success) {
+    const { fieldErrors } = result.error.flatten();
+    return res.status(400).json({
+      success: false,
+      message: "Validation Error",
+      data: null,
+      error: fieldErrors,
+    });
+  }
+
+  try {
+    const { verifiedUser, accessToken, refreshToken } = await verifyEmail(
+      result.data.email,
+      result.data.code,
+    );
+
+    res.cookie("refreshToken", refreshToken, {
+      path: "/api/auth",
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 4 * 7 * 24 * 60 * 60 * 1000,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Email verified successfully",
+      data: { user: verifiedUser, accessToken },
+      error: null,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    const isClientError =
+      message.includes("verification code") ||
+      message.includes("Too many attempts");
+
+    if (isClientError) {
+      return res.status(400).json({
+        success: false,
+        message: "Verification failed",
+        data: null,
+        error: { root: [message] },
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+      data: null,
+      error: null,
+    });
+  }
+};
+
 const refreshController = async (req: Request, res: Response) => {
   const refreshToken = req.cookies.refreshToken;
 
@@ -199,6 +254,7 @@ const logoutController = (req: Request, res: Response) => {
 
 export {
   signupController,
+  verifyEmailContorller,
   loginController,
   refreshController,
   logoutController,

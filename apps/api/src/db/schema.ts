@@ -32,6 +32,17 @@ const usersTable = pgTable("users", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+const emailOptsTable = pgTable("emailOpt", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: varchar("email", { length: 255 }).notNull().unique(),
+  codeHash: varchar("code_hash", { length: 255 }).notNull(),
+  purpose: varchar("purpose", { length: 32 }).notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  consumedAt: timestamp("consumed_at"),
+});
+
 export const categoryEnum = pgEnum("category", [
   "electronics",
   "education",
@@ -138,10 +149,7 @@ const messagesTable = pgTable(
     createdAt: timestamp("created_at").defaultNow(),
   },
   (table) => [
-    index("messages_chat_id_created_at_idx").on(
-      table.chatId,
-      table.createdAt,
-    ),
+    index("messages_chat_id_created_at_idx").on(table.chatId, table.createdAt),
   ],
 );
 
@@ -246,6 +254,7 @@ export const userRelations = relations(usersTable, ({ many }) => ({
 
 export {
   usersTable,
+  emailOptsTable,
   listingsTable,
   chatsTable,
   messagesTable,

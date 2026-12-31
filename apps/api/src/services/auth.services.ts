@@ -1,8 +1,9 @@
 import { db } from "../db/db.js";
-import { usersTable } from "../db/schema.js";
+import { randomInt } from "node:crypto";
+import { usersTable, emailOptsTable } from "../db/schema.js";
 import type { signupDataInput, loginDataInput } from "@feriyo/shared";
 import bcrypt from "bcrypt";
-import { eq, or } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import { generateAccessToken, generateRefreshToken } from "../utils/jwt.js";
 
 const signUpUser = async (signUpData: signupDataInput) => {
@@ -35,13 +36,21 @@ const signUpUser = async (signUpData: signupDataInput) => {
       userId: usersTable.userId,
       username: usersTable.username,
       email: usersTable.email,
+      isVerfied: usersTable.isVerified,
       avatarUrl: usersTable.avatarUrl,
     });
 
-  const accessToken = generateAccessToken(newUser.userId);
-  const refreshToken = generateRefreshToken(newUser.userId);
+  const otpCode = randomInt(100000, 1_000_000).toString();
+  const otpCodeHash = await bcrypt.hash(otpCode, 12);
 
-  return { newUser, accessToken, refreshToken };
+  const otpTableEntry = await db.insert(emailOptsTable).values({
+    email: newUser.email,
+    codeHash: otpCodeHash,
+    expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+    purpose: "signup",
+  });
+
+  return { otpCode, newUser };
 };
 
 const loginUser = async (loginData: loginDataInput) => {
@@ -98,4 +107,74 @@ const getUserInfo = async (userId: string) => {
   return user;
 };
 
-export { signUpUser, loginUser, getUserInfo };
+const verifyEmail = async (
+  email: string,
+  code: string,
+  purpose: string = "signup",
+) => {
+  const [otp] = await db
+    .select()
+    .from(emailOptsTable)
+    .where(
+      and(eq(emailOptsTable.email, email), eq(emailOptsTable.purpose, purpose)),
+    )
+    .limit(1);
+
+  if (!otp || otp.consumedAt || otp.expiresAt <= new Date()) {
+    throw new Error("Invalid or expired verification code");
+  }
+
+  if (otp.attempts >= 5) {
+    throw new Error("Too many attempts. Please request a new code");
+  }
+
+  const isCodeValid = await bcrypt.compare(code, otp.codeHash);
+
+  if (!isCodeValid) {
+    await db
+      .update(emailOptsTable)
+      .set({ attempts: sql`${emailOptsTable.attempts} + 1` })
+      .where(eq(emailOptsTable.id, otp.id));
+    throw new Error("Invalid verification code");
+  }
+
+  const [consumedOtp] = await db
+    .update(emailOptsTable)
+    .set({
+      consumedAt: new Date(),
+      attempts: sql`${emailOptsTable.attempts} + 1`,
+    })
+    .where(
+      and(
+        eq(emailOptsTable.id, otp.id),
+        sql`${emailOptsTable.consumedAt} IS NULL`,
+      ),
+    )
+    .returning({ id: emailOptsTable.id });
+
+  if (!consumedOtp) {
+    throw new Error("Invalid or expired verification code");
+  }
+
+  const [verifiedUser] = await db
+    .update(usersTable)
+    .set({ isVerified: true })
+    .where(eq(usersTable.email, email))
+    .returning({
+      userId: usersTable.userId,
+      username: usersTable.username,
+      email: usersTable.email,
+      avatarUrl: usersTable.avatarUrl,
+    });
+
+  if (!verifiedUser) {
+    throw new Error("User not found");
+  }
+
+  const accessToken = generateAccessToken(verifiedUser.userId);
+  const refreshToken = generateRefreshToken(verifiedUser.userId);
+
+  return { verifiedUser, accessToken, refreshToken };
+};
+
+export { signUpUser, loginUser, getUserInfo, verifyEmail };
