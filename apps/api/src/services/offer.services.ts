@@ -74,13 +74,21 @@ const updateOfferStatus = async (
       throw new BadRequestError("Offer is no longer pending");
     }
 
+    let rejectedOffers: (typeof offersTable.$inferSelect)[] = [];
+    let listingChats: { chatId: string }[] = [];
+    let listing: typeof listingsTable.$inferSelect | null = null;
+
     let messageContent = "";
+    let messageType: "offer_accepted" | "offer_rejected" | "offer_cancelled";
     if (newStatus === "accepted") {
       messageContent = `Offer of Rs. ${offer.price} was accepted!`;
+      messageType = "offer_accepted";
     } else if (newStatus === "rejected") {
       messageContent = `Offer of Rs. ${offer.price} was rejected.`;
+      messageType = "offer_rejected";
     } else {
       messageContent = `Offer of Rs. ${offer.price} was cancelled.`;
+      messageType = "offer_cancelled";
     }
 
     const [systemMessage] = await tx
@@ -89,27 +97,41 @@ const updateOfferStatus = async (
         chatId: offer.chatId,
         senderId: userId,
         content: messageContent,
+        messageType,
       })
       .returning();
 
     if (newStatus === "accepted") {
       const [soldListing] = await tx
         .update(listingsTable)
-        .set({ status: "sold" })
+        .set({ status: "sold", soldChatId: chat.chatId })
         .where(
           and(
             eq(listingsTable.listingId, chat.listingId),
             ne(listingsTable.status, "sold"),
           ),
         )
-        .returning({ listingId: listingsTable.listingId });
+        .returning();
 
       if (!soldListing) {
         throw new BadRequestError("This item has already been sold");
       }
+      listing = soldListing;
 
-      const otherPendingOffers = await tx
-        .select({ offerId: offersTable.offerId })
+      listingChats = await tx
+        .select({ chatId: chatsTable.chatId })
+        .from(chatsTable)
+        .where(eq(chatsTable.listingId, chat.listingId));
+
+      rejectedOffers = await tx
+        .select({
+          offerId: offersTable.offerId,
+          chatId: offersTable.chatId,
+          proposedBy: offersTable.proposedBy,
+          price: offersTable.price,
+          status: offersTable.status,
+          createdAt: offersTable.createdAt,
+        })
         .from(offersTable)
         .innerJoin(chatsTable, eq(offersTable.chatId, chatsTable.chatId))
         .where(
@@ -120,20 +142,25 @@ const updateOfferStatus = async (
           ),
         );
 
-      if (otherPendingOffers.length > 0) {
+      if (rejectedOffers.length > 0) {
         await tx
           .update(offersTable)
           .set({ status: "rejected" })
           .where(
             inArray(
               offersTable.offerId,
-              otherPendingOffers.map((pending) => pending.offerId),
+              rejectedOffers.map((offer) => offer.offerId),
             ),
           );
+
+        rejectedOffers = rejectedOffers.map((offer) => ({
+          ...offer,
+          status: "rejected",
+        }));
       }
     }
 
-    return { updatedOffer, systemMessage };
+    return { updatedOffer, systemMessage, rejectedOffers, listingChats, listing };
   });
 };
 

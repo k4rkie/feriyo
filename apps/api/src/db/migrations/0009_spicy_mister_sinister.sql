@@ -1,0 +1,1 @@
+ALTER TABLE "listings" ADD COLUMN "sold_chat_id" uuid;

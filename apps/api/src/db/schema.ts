@@ -61,6 +61,14 @@ export const conditionEnum = pgEnum("condition", [
 
 export const statusEnum = pgEnum("status", ["available", "pending", "sold"]);
 
+export const messageTypeEnum = pgEnum("message_type", [
+  "user",
+  "offer_made",
+  "offer_accepted",
+  "offer_rejected",
+  "offer_cancelled",
+]);
+
 const listingsTable = pgTable(
   "listings",
   {
@@ -76,6 +84,7 @@ const listingsTable = pgTable(
     longitude: decimal("longitude", { precision: 11, scale: 8 }),
 
     status: statusEnum().notNull().default("available"),
+    soldChatId: uuid("sold_chat_id"),
 
     imageUrls: text("image_urls")
       .array()
@@ -146,6 +155,7 @@ const messagesTable = pgTable(
       .references(() => usersTable.userId)
       .notNull(),
     content: text("content").notNull(),
+    messageType: messageTypeEnum("message_type").notNull().default("user"),
     createdAt: timestamp("created_at").defaultNow(),
   },
   (table) => [

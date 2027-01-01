@@ -3,6 +3,7 @@ import { db } from "../db/db.js";
 import {
   chatsTable,
   listingsTable,
+  messagesTable,
   offersTable,
   usersTable,
 } from "../db/schema.js";
@@ -18,7 +19,6 @@ import {
   BadRequestError,
 } from "../errors/index.js";
 import { uploadImage } from "../utils/cloudinary.js";
-import { Server } from "socket.io";
 
 type queryParams = {
   category:
@@ -170,7 +170,6 @@ const editListing = async (
     locationName,
     category,
     condition,
-    isSold,
     newListingImages,
     removedListingImages,
   } = editListingData;
@@ -211,8 +210,6 @@ const editListing = async (
 
   imageUrls = [...imageUrls, ...newImageUrls];
 
-  const status = isSold ? "sold" : "available";
-
   const [editedListing] = await db
     .update(listingsTable)
     .set({
@@ -222,7 +219,6 @@ const editListing = async (
       locationName,
       category,
       condition,
-      status: status,
       authorId: userId,
       imageUrls,
       updatedAt: sql`now()`,
@@ -311,6 +307,16 @@ const makeOffer = async (
     throw new BadRequestError("This item has already been sold");
   }
 
+  const [user] = await db
+    .select({ username: usersTable.username })
+    .from(usersTable)
+    .where(eq(usersTable.userId, userId))
+    .limit(1);
+
+  if (!user) {
+    throw new NotFoundError("User not found");
+  }
+
   try {
     const [newoffer] = await db
       .insert(offersTable)
@@ -322,7 +328,17 @@ const makeOffer = async (
       })
       .returning();
 
-    return newoffer;
+    const [systemMessage] = await db
+      .insert(messagesTable)
+      .values({
+        chatId,
+        senderId: userId,
+        content: `${user.username} made an offer of Rs. ${price}.`,
+        messageType: "offer_made",
+      })
+      .returning();
+
+    return { newOffer: newoffer, systemMessage };
   } catch (err) {
     const dbCode = (err as { cause?: { code?: string } }).cause?.code;
     if (dbCode === "23505") {

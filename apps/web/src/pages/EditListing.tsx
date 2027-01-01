@@ -32,9 +32,6 @@ function EditListing() {
   } = useForm({
     resolver: zodResolver(editListingSchema),
     mode: "onSubmit",
-    defaultValues: {
-      isSold: false,
-    },
   });
 
   const auth = useAuth();
@@ -71,7 +68,6 @@ function EditListing() {
         setValue("locationName", result.data.locationName);
         setValue("category", result.data.category);
         setValue("condition", result.data.condition);
-        setValue("isSold", result.data.status === "sold" ? true : false);
 
         const existingImagesPreview: previewImage[] = result.data.imageUrls.map(
           (imgUrl: string) => {
@@ -99,7 +95,6 @@ function EditListing() {
     formData.append("locationName", data.locationName);
     formData.append("category", data.category);
     formData.append("condition", data.condition);
-    formData.append("isSold", String(data.isSold));
 
     for (const image of data.newListingImages) {
       formData.append("newListingImages", image);
@@ -377,26 +372,6 @@ function EditListing() {
               <p className="text-red-500">{errors.newListingImages.message}</p>
             )}
           </div>
-        </div>
-
-        {/*IsSold*/}
-        <div className="flex items-center self-start">
-          <input
-            {...register("isSold")}
-            type="checkbox"
-            id="isSold"
-            className="mr-2"
-          />
-          <label
-            htmlFor="isSold"
-            className="text-sm font-medium text-[#E5E5E5]"
-          >
-            Sold
-          </label>
-
-          {errors.isSold && (
-            <p className="text-red-500">{errors.isSold.message}</p>
-          )}
         </div>
 
         <div className="mt-4 flex gap-4">

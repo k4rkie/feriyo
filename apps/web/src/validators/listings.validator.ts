@@ -43,7 +43,6 @@ const editListingSchema = z.object({
   ),
   condition: z.enum(["new", "good", "fair", "old"], "Invalid option"),
   locationName: z.string().trim().min(1, "Please enter the location"),
-  isSold: z.boolean("Value must be a boolean").default(false),
   newListingImages: z
     .array(
       z

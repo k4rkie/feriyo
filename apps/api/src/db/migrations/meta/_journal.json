@@ -64,6 +64,20 @@
       "when": 1798632958705,
       "tag": "0008_dry_the_hood",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798788186014,
+      "tag": "0009_spicy_mister_sinister",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798790032179,
+      "tag": "0010_mixed_invaders",
+      "breakpoints": true
     }
   ]
 }

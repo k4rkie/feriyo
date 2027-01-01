@@ -7,6 +7,8 @@ import {
   MagnifyingGlassIcon,
   BanknotesIcon,
   CheckCircleIcon,
+  InformationCircleIcon,
+  XCircleIcon,
 } from "@heroicons/react/24/solid";
 import { ChatBubbleLeftRightIcon } from "@heroicons/react/24/outline";
 import { useSocket } from "../context/socket-context";
@@ -50,6 +52,7 @@ type ChatData = {
     price: number;
     imageUrls: string[];
     status: string;
+    soldChatId: string | null;
   };
   buyer: {
     userId: string;
@@ -64,11 +67,25 @@ type ChatData = {
   offer: OfferPayload | null;
 };
 
+type ListingUpdatedPayload = {
+  listingId: string;
+  status: "available" | "pending" | "sold";
+  soldChatId: string | null;
+};
+
+type MessageType =
+  | "user"
+  | "offer_made"
+  | "offer_accepted"
+  | "offer_rejected"
+  | "offer_cancelled";
+
 type Message = {
   messageId: string;
   chatId: string;
   senderId: string;
   content: string | null;
+  messageType: MessageType;
   createdAt: Date;
 };
 
@@ -89,6 +106,7 @@ function Chats() {
   >(null);
   const { socket, isConnected } = useSocket();
   const messageInputRef = useRef<HTMLInputElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
   const auth = useAuth();
   const [isMakeModalOfferOpen, setIsMakeModalOfferOpen] = useState(false);
   const [priceError, setPriceError] = useState<string | null>(null);
@@ -176,6 +194,13 @@ function Chats() {
   }, [BASE_URL, auth.accessToken, auth.isAuthLoading, auth.user, chatId]);
 
   useEffect(() => {
+    if (isLoading) return;
+    const container = messagesContainerRef.current;
+    if (!container) return;
+    container.scrollTop = container.scrollHeight;
+  }, [messages, chatId, isLoading]);
+
+  useEffect(() => {
     if (!socket || !isConnected || !chatId) return;
 
     socket.emit("joinRoom", { roomId: chatId });
@@ -225,10 +250,21 @@ function Chats() {
           ? {
               ...prev,
               offer: offer.status === "pending" ? offer : null,
-              listing:
-                offer.status === "accepted"
-                  ? { ...prev.listing, status: "sold" }
-                  : prev.listing,
+            }
+          : prev,
+      );
+    };
+
+    const handleListingUpdate = (listingUpdate: ListingUpdatedPayload) => {
+      setChatData((prev) =>
+        prev && prev.listing.listingId === listingUpdate.listingId
+          ? {
+              ...prev,
+              listing: {
+                ...prev.listing,
+                status: listingUpdate.status,
+                soldChatId: listingUpdate.soldChatId,
+              },
             }
           : prev,
       );
@@ -237,11 +273,13 @@ function Chats() {
     socket.on("newMessage", handleNewMessage);
     socket.on("errorMessage", handleSocketError);
     socket.on("offerUpdated", handleOfferUpdate);
+    socket.on("listingUpdated", handleListingUpdate);
 
     return () => {
       socket.off("newMessage", handleNewMessage);
       socket.off("errorMessage", handleSocketError);
       socket.off("offerUpdated", handleOfferUpdate);
+      socket.off("listingUpdated", handleListingUpdate);
     };
   }, [socket, isConnected, chatId]);
 
@@ -465,7 +503,7 @@ function Chats() {
 
       {/* Main Chat Window */}
       {chatId ? (
-        <div className="flex-1 flex flex-col bg-[#0D0D0D]">
+        <div className="flex-1 min-h-0 flex flex-col bg-[#0D0D0D]">
           {chatData && chatData.chatId === chatId ? (
             <>
               {/* Chat Header */}
@@ -611,23 +649,52 @@ function Chats() {
                 </div>
               ) : chatData.listing.status === "sold" ? (
                 <div className="bg-[#1A1A1A] border-b border-[#2A2A2A] p-3 px-6 flex items-center justify-center gap-2">
-                  <CheckCircleIcon className="w-5 h-5 text-green-500" />
-                  <span className="text-sm font-bold text-green-500 uppercase tracking-wider">
-                    Item Sold
+                  <CheckCircleIcon
+                    className={`w-5 h-5 ${
+                      chatData.listing.soldChatId === chatId
+                        ? "text-green-500"
+                        : "text-[#6F767E]"
+                    }`}
+                  />
+                  <span
+                    className={`text-sm font-bold uppercase tracking-wider ${
+                      chatData.listing.soldChatId === chatId
+                        ? "text-green-500"
+                        : "text-[#A1A1A1]"
+                    }`}
+                  >
+                    {chatData.listing.soldChatId === chatId
+                      ? "Item Sold"
+                      : "Item sold to another buyer"}
                   </span>
                 </div>
               ) : null}
 
               {/* Messages Area */}
-              <div className="flex-1 overflow-y-auto p-6 flex flex-col justify-end gap-4 custom-scrollbar">
+              <div
+                ref={messagesContainerRef}
+                className="flex-1 min-h-0 overflow-y-auto p-6 custom-scrollbar"
+              >
+                <div className="flex min-h-full flex-col justify-end gap-4">
                 {messages.map((msg) => {
-                  const isSystemMessage =
-                    msg.content?.startsWith("Offer of Rs.");
+                  const isSystemMessage = msg.messageType !== "user";
 
                   if (isSystemMessage) {
-                    const isAccepted = msg.content?.includes("accepted");
-                    const isRejected = msg.content?.includes("rejected");
-                    const isCancelled = msg.content?.includes("cancelled");
+                    const systemMessageStyle =
+                      msg.messageType === "offer_made"
+                        ? "border-[#3A3A3A] text-[#8A8A8A]"
+                        : msg.messageType === "offer_accepted"
+                          ? "bg-green-500/10 text-green-500 border-green-500/20"
+                          : msg.messageType === "offer_rejected"
+                            ? "bg-red-500/10 text-red-500 border-red-500/20"
+                            : "bg-[#2A2A2A] text-[#8A8A8A] border-[#3A3A3A]";
+
+                    const SystemMessageIcon =
+                      msg.messageType === "offer_made"
+                        ? InformationCircleIcon
+                        : msg.messageType === "offer_accepted"
+                          ? CheckCircleIcon
+                          : XCircleIcon;
 
                     return (
                       <div
@@ -635,16 +702,9 @@ function Chats() {
                         className="flex justify-center my-2"
                       >
                         <span
-                          className={`px-4 py-1 rounded-full text-[11px] border transition-colors ${
-                            isAccepted
-                              ? "bg-green-500/10 text-green-500 border-green-500/20"
-                              : isRejected
-                                ? "bg-red-500/10 text-red-500 border-red-500/20"
-                                : isCancelled
-                                  ? "bg-[#2A2A2A] text-[#8A8A8A] border-[#3A3A3A]"
-                                  : "bg-[#1A1A1A] text-[#6F767E] border-[#2A2A2A]"
-                          }`}
+                          className={`inline-flex items-center gap-1.5 px-4 py-1 rounded-full text-[11px] border transition-colors ${systemMessageStyle}`}
                         >
+                          <SystemMessageIcon className="w-3.5 h-3.5 shrink-0" />
                           {msg.content}
                         </span>
                       </div>
@@ -677,6 +737,7 @@ function Chats() {
                     </div>
                   );
                 })}
+                </div>
               </div>
 
               {/* Input Area */}

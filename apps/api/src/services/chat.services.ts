@@ -154,6 +154,7 @@ const getChatData = async (chatId: string, userId: string) => {
           price: true,
           imageUrls: true,
           status: true,
+          soldChatId: true,
         },
       },
       buyer: {

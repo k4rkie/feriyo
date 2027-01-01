@@ -29,13 +29,30 @@ export const updateOfferStatusController = async (
   const { status } = parsedBody.data;
 
   try {
-    const { updatedOffer, systemMessage } = await updateOfferStatus(
-      offerId,
-      status,
-      userId,
-    );
+    const {
+      updatedOffer,
+      systemMessage,
+      rejectedOffers,
+      listingChats,
+      listing,
+    } = await updateOfferStatus(offerId, status, userId);
+
     notifyOfferUpdate(toOfferPayload(updatedOffer), io);
     io.to(updatedOffer.chatId).emit("newMessage", systemMessage);
+
+    if (listing) {
+      for (const rejectedOffer of rejectedOffers) {
+        notifyOfferUpdate(toOfferPayload(rejectedOffer), io);
+      }
+
+      for (const chat of listingChats) {
+        io.to(chat.chatId).emit("listingUpdated", {
+          listingId: listing.listingId,
+          status: listing.status,
+          soldChatId: listing.soldChatId,
+        });
+      }
+    }
     return res.status(200).json({
       success: true,
       message: `Offer ${status} successfully`,

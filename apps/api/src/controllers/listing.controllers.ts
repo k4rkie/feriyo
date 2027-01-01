@@ -115,15 +115,13 @@ const editListingController = async (
   const listingId = String(req.params.listingId);
   const userId = req.user!.userId;
 
-  const isSold = req.body.isSold === "true" || req.body.isSold === true;
-
   let removedListingImages = req.body.removedListingImages;
   if (!removedListingImages) {
     removedListingImages = [];
   } else if (typeof removedListingImages === "string") {
     removedListingImages = [removedListingImages];
   }
-  req.body = { ...req.body, isSold, removedListingImages };
+  req.body = { ...req.body, removedListingImages };
 
   const requestData = { ...req.body, newListingImages: req.files };
   const result = editListingSchema.safeParse(requestData);
@@ -210,8 +208,13 @@ const makeOfferContoller = async (
     });
   }
   try {
-    const newOffer = await makeOffer(makeOfferDetail.data, listingId, userId);
+    const { newOffer, systemMessage } = await makeOffer(
+      makeOfferDetail.data,
+      listingId,
+      userId,
+    );
     notifyOfferUpdate(toOfferPayload(newOffer), io);
+    io.to(newOffer.chatId).emit("newMessage", systemMessage);
     return res.status(201).json({
       success: true,
       message: "Offer made successfully",

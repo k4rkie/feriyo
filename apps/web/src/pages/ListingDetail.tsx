@@ -372,7 +372,8 @@ function ListingDetail() {
                 </div>
                 <p className="text-xs text-[#6F767E]">
                   You are the seller for this listing. Use Edit above to refresh
-                  details or mark it sold.
+                  details. Listings are marked as sold automatically when you
+                  accept an offer.
                 </p>
               </div>
             </>
