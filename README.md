@@ -5,47 +5,50 @@
 
 ## What can you do on Feriyo?
 
-- **Sign up and log in** — passwords are scrambled before being stored (using bcrypt), so the real password never touches the database. Once you log in, you stay logged in.
-- **Sell something** — post a listing with up to 5 photos, a title, a description, a price, a category (electronics, fashion, furniture, vehicles…), the condition it's in, and your location.
-- **Shop around** — browse everything for sale, search by keyword, filter by category, and page through the results.
-- **Save items for later** — bookmark listings you like so you can find them again.
-- **Chat with the other person** — every listing gets its own conversation between buyer and seller, and messages appear instantly without refreshing the page.
-- **Haggle** — buyers can send a price offer inside the chat. The seller can accept or reject it. Offers expire after a while, and only one open offer can exist in a conversation at a time.
-- **Have a profile** — every user gets a public page with their avatar and their listings.
+- **Sign up and log in** — make an account with a username, email, and password. Your password gets hashed before it's saved, so nobody can read it from the database. You verify your email with a code we send you.
+- **Sell something** — post a listing with photos, title, description, price, category, condition, and location. You can edit or delete it later. Listings start as available and become sold automatically when you accept an offer.
+- **Shop around** — browse available items, search by title, filter by category.
+- **Look at a listing** — see the photos, price, description, seller info.
+- **Save items for later** — bookmark listings you like and find them again in your saved list.
+- **Chat with the seller/buyer** — every listing has its own chat between the buyer and seller, where you can chat with the seller/buyer to negotiate.
+- **Make offers** — send a price offer inside the chat. Only one offer can be active per chat. The other person can accept or reject it, and the person who made it can cancel it.
+- **Accepting an offer sells the item** — the listing becomes sold, other open offers on that listing are rejected, and other chats for that listing see "Item sold to another buyer".
+- **Profile** — every user has a public profile with their avatar, location, join date, and listings. You can edit your own username, location, and profile picture.
 
 ---
 
 ## Built with
 
-| Part | What I used | What it does (in plain words) |
+| Part | What I used | What it does |
 | --- | --- | --- |
-| Website | React, TypeScript, Tailwind CSS | The pages, and making them look decent |
+| Frontend | React, TypeScript, Tailwind CSS | The pages and making them look decent |
 | Server | Node.js, Express, TypeScript | Answers the browser's requests |
 | Database | PostgreSQL, Drizzle | Stores everything; Drizzle lets me talk to the database in TypeScript instead of raw SQL |
-| Live chat | Socket.IO | Makes messages show up instantly |
-| Staying logged in | JWT (access + refresh tokens) | Proves who you are on each request, without logging in again every hour |
+| Live chat and live updates | Socket.IO | Makes new messages, offers, and sold status show up instantly |
+| Staying logged in | JWT (access + refresh tokens) | Proves who you are on each request without logging in again |
 | Input checking | Zod | Rejects badly-shaped data before it can reach the database |
-| Photo uploads | Multer + Cloudinary | Receives listing photos from the browser and stores them in Cloudinary |
+| Photo uploads | Multer + Cloudinary | Receives photos from the browser and stores them in Cloudinary |
+| Emails | Resend | Sends the verification code email |
 
-This is a **pnpm monorepo** with three packages:
+This repo is split into three packages with pnpm:
 
 ```
 feriyo/
 ├── apps/
-│   ├── web/            @feriyo/web   — React (Vite) frontend
-│   └── api/            @feriyo/api   — Express backend
+│   ├── web/            @feriyo/web   — React (Vite) website
+│   └── api/            @feriyo/api   — Express server
 ├── packages/
-│   └── shared/         @feriyo/shared — Zod validation schemas (used by both web & api)
+│   └── shared/         @feriyo/shared — types and validation shared by web & api
 ├── pnpm-workspace.yaml
 ├── docker-compose.yml  — PostgreSQL
 └── .env.example        — copy to .env, same for apps/api and apps/web
 ```
 
-The `shared/` package holds the input-checking rules (Zod), so the browser and the server always agree on what valid data looks like.
+The `shared/` package holds types (like the offer payload) and validation rules used by both the website and the server.
 
 ---
 
-## Running it locally(for developement)
+## Running it locally (for development)
 
 Need Node.js 18+ and pnpm.
 
@@ -67,7 +70,7 @@ cp apps/web/.env.example apps/web/.env
 ```
 
 - `.env` — Postgres user/password/db for docker-compose
-- `apps/api/.env` — PORT, DATABASE_URL, ACCESS_TOKEN_SECRET, REFRESH_TOKEN_SECRET, FRONTEND_URL, CLOUDINARY_URL (required for uploads)
+- `apps/api/.env` — PORT, DATABASE_URL, ACCESS_TOKEN_SECRET, REFRESH_TOKEN_SECRET, FRONTEND_URL, CLOUDINARY_URL (required for uploads), RESEND_API_KEY, RESEND_FROM_EMAIL, DEV_EMAIL (for verification emails)
 - `apps/web/.env` — VITE_BASE_BACKEND_URL (point to the api, e.g. `http://localhost:8000`)
 
 Generate secrets with:
@@ -108,4 +111,4 @@ pnpm dev
 
 Web: `http://localhost:3000`
 API: `http://localhost:8000`
-
+DrizzleStudio: `http://local.drizzle.studio`
