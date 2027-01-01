@@ -100,22 +100,15 @@ function ListingDetail() {
   const formatDate = (value: string | Date) => {
     if (!value) return "N/A";
 
-    const date = new Date(value);
-
-    const hours = date.getUTCHours();
-    const minutes = date.getUTCMinutes();
-    const ampm = hours >= 12 ? "PM" : "AM";
-    const displayHours = hours % 12 || 12;
-    const displayMinutes = minutes < 10 ? `0${minutes}` : minutes;
-
-    const month = date.toLocaleString("en-US", {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Kathmandu",
       month: "short",
-      timeZone: "UTC",
-    });
-    const day = date.getUTCDate();
-    const year = date.getUTCFullYear();
-
-    return `${month} ${day}, ${year}, ${displayHours}:${displayMinutes} ${ampm}`;
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    }).format(new Date(value));
   };
 
   useEffect(() => {

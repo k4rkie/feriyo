@@ -158,7 +158,13 @@ function UserProfile() {
           </div>
 
           <p className="mt-1.5 text-xs text-[#6F767E]">
-            Joined {new Date(userProfileData.createdAt).toLocaleDateString()}
+            Joined{" "}
+            {new Intl.DateTimeFormat("en-US", {
+              timeZone: "Asia/Kathmandu",
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            }).format(new Date(userProfileData.createdAt))}
           </p>
         </div>
         {isOwner && (

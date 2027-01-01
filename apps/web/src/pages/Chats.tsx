@@ -1,4 +1,4 @@
-import { Navigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/auth-context";
 import { Link } from "react-router-dom";
@@ -114,16 +114,14 @@ function Chats() {
   const formatTime = (value: string | Date) => {
     if (!value) return "N/A";
 
-    const date = new Date(value);
-
-    const hours = date.getUTCHours();
-    const minutes = date.getUTCMinutes();
-    const ampm = hours >= 12 ? "PM" : "AM";
-    const displayHours = hours % 12 || 12;
-    const displayMinutes = minutes < 10 ? `0${minutes}` : minutes;
-
-    return `${displayHours}:${displayMinutes} ${ampm}`;
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Kathmandu",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    }).format(new Date(value));
   };
+  const navigate = useNavigate();
 
   const BASE_URL: string = import.meta.env.VITE_BASE_BACKEND_URL;
 
@@ -164,6 +162,7 @@ function Chats() {
 
     async function fetchChatData() {
       const url = new URL(`api/chats/${chatId}`, BASE_URL);
+
       try {
         const response = await fetch(url, {
           method: "GET",
@@ -176,6 +175,7 @@ function Chats() {
         if (isCancelled) return;
         if (!response.ok) {
           toast.error(result.message || "Failed to load chat");
+          navigate("/chats", { replace: true });
           return;
         }
         setChatData(result.data.chatData);
@@ -184,6 +184,8 @@ function Chats() {
         if (!isCancelled) {
           toast.error("Failed to load chat");
         }
+      } finally {
+        setIsLoading(false);
       }
     }
 
@@ -200,15 +202,17 @@ function Chats() {
     container.scrollTop = container.scrollHeight;
   }, [messages, chatId, isLoading]);
 
+  const isChatLoaded = chatData?.chatId === chatId;
+
   useEffect(() => {
-    if (!socket || !isConnected || !chatId) return;
+    if (!socket || !isConnected || !chatId || !isChatLoaded) return;
 
     socket.emit("joinRoom", { roomId: chatId });
 
     return () => {
       socket.emit("leaveRoom", { roomId: chatId });
     };
-  }, [socket, isConnected, chatId]);
+  }, [socket, isConnected, chatId, isChatLoaded]);
 
   function handleSendMessage(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -676,67 +680,67 @@ function Chats() {
                 className="flex-1 min-h-0 overflow-y-auto p-6 custom-scrollbar"
               >
                 <div className="flex min-h-full flex-col justify-end gap-4">
-                {messages.map((msg) => {
-                  const isSystemMessage = msg.messageType !== "user";
+                  {messages.map((msg) => {
+                    const isSystemMessage = msg.messageType !== "user";
 
-                  if (isSystemMessage) {
-                    const systemMessageStyle =
-                      msg.messageType === "offer_made"
-                        ? "border-[#3A3A3A] text-[#8A8A8A]"
-                        : msg.messageType === "offer_accepted"
-                          ? "bg-green-500/10 text-green-500 border-green-500/20"
-                          : msg.messageType === "offer_rejected"
-                            ? "bg-red-500/10 text-red-500 border-red-500/20"
-                            : "bg-[#2A2A2A] text-[#8A8A8A] border-[#3A3A3A]";
+                    if (isSystemMessage) {
+                      const systemMessageStyle =
+                        msg.messageType === "offer_made"
+                          ? "border-[#3A3A3A] text-[#8A8A8A]"
+                          : msg.messageType === "offer_accepted"
+                            ? "bg-green-500/10 text-green-500 border-green-500/20"
+                            : msg.messageType === "offer_rejected"
+                              ? "bg-red-500/10 text-red-500 border-red-500/20"
+                              : "bg-[#2A2A2A] text-[#8A8A8A] border-[#3A3A3A]";
 
-                    const SystemMessageIcon =
-                      msg.messageType === "offer_made"
-                        ? InformationCircleIcon
-                        : msg.messageType === "offer_accepted"
-                          ? CheckCircleIcon
-                          : XCircleIcon;
+                      const SystemMessageIcon =
+                        msg.messageType === "offer_made"
+                          ? InformationCircleIcon
+                          : msg.messageType === "offer_accepted"
+                            ? CheckCircleIcon
+                            : XCircleIcon;
+
+                      return (
+                        <div
+                          key={msg.messageId}
+                          className="flex justify-center my-2"
+                        >
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-4 py-1 rounded-full text-[11px] border transition-colors ${systemMessageStyle}`}
+                          >
+                            <SystemMessageIcon className="w-3.5 h-3.5 shrink-0" />
+                            {msg.content}
+                          </span>
+                        </div>
+                      );
+                    }
 
                     return (
                       <div
                         key={msg.messageId}
-                        className="flex justify-center my-2"
+                        className={`flex ${msg.senderId === auth.user?.userId ? "justify-end" : "justify-start"}`}
                       >
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-4 py-1 rounded-full text-[11px] border transition-colors ${systemMessageStyle}`}
-                        >
-                          <SystemMessageIcon className="w-3.5 h-3.5 shrink-0" />
-                          {msg.content}
-                        </span>
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <div
-                      key={msg.messageId}
-                      className={`flex ${msg.senderId === auth.user?.userId ? "justify-end" : "justify-start"}`}
-                    >
-                      <div
-                        className={`max-w-[70%] rounded-2xl p-3 px-4 text-sm shadow-sm ${
-                          msg.senderId === auth.user?.userId
-                            ? "bg-[#2ACFCF] text-[#111111] rounded-tr-none font-medium"
-                            : "bg-[#2A2A2A] text-[#E5E5E5] rounded-tl-none border border-[#3A3A3A]"
-                        }`}
-                      >
-                        <p>{msg.content}</p>
-                        <span
-                          className={`text-[10px] block mt-1.5 ${
+                        <div
+                          className={`max-w-[70%] rounded-2xl p-3 px-4 text-sm shadow-sm ${
                             msg.senderId === auth.user?.userId
-                              ? "text-[#111111]/70"
-                              : "text-[#6F767E]"
+                              ? "bg-[#2ACFCF] text-[#111111] rounded-tr-none font-medium"
+                              : "bg-[#2A2A2A] text-[#E5E5E5] rounded-tl-none border border-[#3A3A3A]"
                           }`}
                         >
-                          {formatTime(msg.createdAt)}
-                        </span>
+                          <p>{msg.content}</p>
+                          <span
+                            className={`text-[10px] block mt-1.5 ${
+                              msg.senderId === auth.user?.userId
+                                ? "text-[#111111]/70"
+                                : "text-[#6F767E]"
+                            }`}
+                          >
+                            {formatTime(msg.createdAt)}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
                 </div>
               </div>
 
