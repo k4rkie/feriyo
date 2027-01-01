@@ -187,9 +187,16 @@ function EditProfile() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="flex-1 bg-[#2ACFCF] text-[#111111] py-2 rounded-md font-bold hover:bg-[#26BABA] transition disabled:opacity-50"
+            className="flex-1 bg-[#2ACFCF] text-[#111111] py-2 rounded-md font-bold hover:bg-[#26BABA] transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {isSubmitting ? "Saving..." : "Save"}
+            {isSubmitting ? (
+              <span className="flex items-center justify-center gap-2">
+                <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-[#111111]"></span>
+                Saving...
+              </span>
+            ) : (
+              "Save"
+            )}
           </button>
           <button
             type="button"

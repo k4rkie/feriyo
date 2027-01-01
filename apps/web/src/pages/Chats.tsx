@@ -13,6 +13,7 @@ import { useSocket } from "../context/socket-context";
 import MakeOfferModal from "../components/MakeOfferModal";
 import toast from "react-hot-toast";
 import { getImageUrl } from "../utils/imageUrl";
+import type { OfferPayload } from "@feriyo/shared";
 
 type ChatListItem = {
   listingId: string;
@@ -35,15 +36,6 @@ type ChatListItem = {
     username: string;
     avatarUrl: string | null;
   };
-};
-
-type Offer = {
-  offerId: string;
-  proposedBy: string;
-  chatId: string;
-  status: "pending" | "accepted" | "rejected" | "cancelled";
-  price: number;
-  createdAt: string;
 };
 
 type ChatData = {
@@ -69,7 +61,7 @@ type ChatData = {
     username: string;
     avatarUrl: string | null;
   };
-  offers: Offer[];
+  offer: OfferPayload | null;
 };
 
 type Message = {
@@ -92,6 +84,9 @@ function Chats() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isOfferSubmitting, setIsOfferSubmitting] = useState(false);
+  const [pendingOfferStatus, setPendingOfferStatus] = useState<
+    "accepted" | "rejected" | "cancelled" | null
+  >(null);
   const { socket, isConnected } = useSocket();
   const messageInputRef = useRef<HTMLInputElement>(null);
   const auth = useAuth();
@@ -144,24 +139,9 @@ function Chats() {
     }
   }, [auth.accessToken, auth.isAuthLoading, auth.user, BASE_URL]);
 
-  const refreshChatData = async (targetChatId: string) => {
-    if (!auth.accessToken) return;
-    const url = new URL(`api/chats/${targetChatId}`, BASE_URL);
-    const response = await fetch(url, {
-      method: "GET",
-      credentials: "include",
-      headers: {
-        Authorization: `Bearer ${auth.accessToken}`,
-      },
-    });
-    const result = await response.json();
-    if (!response.ok) return;
-    setChatData(result.data.chatData);
-    setMessages(result.data.messages);
-  };
-
   useEffect(() => {
-    if (auth.isAuthLoading || !auth.user || !chatId || !auth.accessToken) return;
+    if (auth.isAuthLoading || !auth.user || !chatId || !auth.accessToken)
+      return;
     let isCancelled = false;
 
     async function fetchChatData() {
@@ -238,12 +218,30 @@ function Chats() {
       toast.error(message || "Chat connection error");
     };
 
+    const handleOfferUpdate = (offer: OfferPayload) => {
+      if (offer.chatId !== chatId) return;
+      setChatData((prev) =>
+        prev
+          ? {
+              ...prev,
+              offer: offer.status === "pending" ? offer : null,
+              listing:
+                offer.status === "accepted"
+                  ? { ...prev.listing, status: "sold" }
+                  : prev.listing,
+            }
+          : prev,
+      );
+    };
+
     socket.on("newMessage", handleNewMessage);
     socket.on("errorMessage", handleSocketError);
+    socket.on("offerUpdated", handleOfferUpdate);
 
     return () => {
       socket.off("newMessage", handleNewMessage);
       socket.off("errorMessage", handleSocketError);
+      socket.off("offerUpdated", handleOfferUpdate);
     };
   }, [socket, isConnected, chatId]);
 
@@ -252,6 +250,7 @@ function Chats() {
     status: "accepted" | "rejected" | "cancelled",
   ) {
     setIsOfferSubmitting(true);
+    setPendingOfferStatus(status);
     const url = new URL(`api/offers/${offerId}/status`, BASE_URL);
 
     try {
@@ -273,14 +272,11 @@ function Chats() {
 
       const result = await response.json();
       toast.success(result.message || `Offer ${status} successfully`);
-
-      if (chatId) {
-        await refreshChatData(chatId);
-      }
     } catch {
       toast.error("Something went wrong");
     } finally {
       setIsOfferSubmitting(false);
+      setPendingOfferStatus(null);
     }
   }
 
@@ -358,9 +354,6 @@ function Chats() {
       const result = await response.json();
       toast.success(result.message || "Offer made successfully");
 
-      if (chatId) {
-        await refreshChatData(chatId);
-      }
       setPriceError(null);
       setIsMakeModalOfferOpen(false);
     } catch (err) {
@@ -386,6 +379,11 @@ function Chats() {
       </div>
     );
   }
+
+  const activeOffer =
+    chatData?.offer && chatData.offer.status === "pending"
+      ? chatData.offer
+      : null;
 
   return (
     <div className="flex h-full w-full bg-[#111111] overflow-hidden text-[#E5E5E5]">
@@ -529,9 +527,7 @@ function Chats() {
               </div>
 
               {/* Offer Banner or Sold Status */}
-              {chatData.offers &&
-              chatData.offers.length > 0 &&
-              chatData.offers[0].status === "pending" ? (
+              {activeOffer ? (
                 <div className="bg-[#1A1A1A] border-b border-[#2A2A2A] p-3 px-6 flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <div className="p-2 bg-[#2ACFCF]/10 rounded-lg">
@@ -539,28 +535,35 @@ function Chats() {
                     </div>
                     <div>
                       <p className="text-sm font-medium">
-                        {chatData.offers[0].proposedBy === auth.user?.userId
+                        {activeOffer.proposedBy === auth.user?.userId
                           ? "You made an offer"
-                          : `${chatData.offers[0].proposedBy === chatData.buyer.userId ? chatData.buyer.username : chatData.seller.username} made an offer`}
+                          : `${activeOffer.proposedBy === chatData.buyer.userId ? chatData.buyer.username : chatData.seller.username} made an offer`}
                       </p>
                       <p className="text-xs text-[#2ACFCF] font-bold">
-                        Rs. {chatData.offers[0].price.toLocaleString()}
+                        Rs. {activeOffer.price.toLocaleString()}
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    {chatData.offers[0].proposedBy === auth.user?.userId ? (
+                    {activeOffer.proposedBy === auth.user?.userId ? (
                       <button
                         disabled={isOfferSubmitting}
                         onClick={() =>
                           handleUpdateOfferStatus(
-                            chatData.offers[0].offerId,
+                            activeOffer.offerId,
                             "cancelled",
                           )
                         }
-                        className="px-4 py-1.5 bg-[#2A2A2A] hover:bg-[#3A3A3A] text-xs font-bold rounded-lg transition-all cursor-pointer disabled:opacity-50"
+                        className="px-4 py-1.5 bg-[#2A2A2A] hover:bg-[#3A3A3A] text-xs font-bold rounded-lg transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        Cancel Offer
+                        {pendingOfferStatus === "cancelled" ? (
+                          <span className="flex items-center justify-center gap-1.5">
+                            <span className="animate-spin rounded-full h-3 w-3 border-b-2 border-[#E5E5E5]"></span>
+                            Cancelling...
+                          </span>
+                        ) : (
+                          "Cancel Offer"
+                        )}
                       </button>
                     ) : (
                       <>
@@ -568,25 +571,39 @@ function Chats() {
                           disabled={isOfferSubmitting}
                           onClick={() =>
                             handleUpdateOfferStatus(
-                              chatData.offers[0].offerId,
+                              activeOffer.offerId,
                               "rejected",
                             )
                           }
-                          className="px-4 py-1.5 bg-[#2A2A2A] hover:bg-[#3A3A3A] text-xs font-bold rounded-lg transition-all cursor-pointer disabled:opacity-50"
+                          className="px-4 py-1.5 bg-[#2A2A2A] hover:bg-[#3A3A3A] text-xs font-bold rounded-lg transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          Reject
+                          {pendingOfferStatus === "rejected" ? (
+                            <span className="flex items-center justify-center gap-1.5">
+                              <span className="animate-spin rounded-full h-3 w-3 border-b-2 border-[#E5E5E5]"></span>
+                              Rejecting...
+                            </span>
+                          ) : (
+                            "Reject"
+                          )}
                         </button>
                         <button
                           disabled={isOfferSubmitting}
                           onClick={() =>
                             handleUpdateOfferStatus(
-                              chatData.offers[0].offerId,
+                              activeOffer.offerId,
                               "accepted",
                             )
                           }
-                          className="px-4 py-1.5 bg-[#2ACFCF] hover:bg-[#26BABA] text-[#111111] text-xs font-bold rounded-lg transition-all cursor-pointer disabled:opacity-50"
+                          className="px-4 py-1.5 bg-[#2ACFCF] hover:bg-[#26BABA] text-[#111111] text-xs font-bold rounded-lg transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          Accept
+                          {pendingOfferStatus === "accepted" ? (
+                            <span className="flex items-center justify-center gap-1.5">
+                              <span className="animate-spin rounded-full h-3 w-3 border-b-2 border-[#111111]"></span>
+                              Accepting...
+                            </span>
+                          ) : (
+                            "Accept"
+                          )}
                         </button>
                       </>
                     )}
@@ -672,23 +689,15 @@ function Chats() {
                   title={
                     chatData.listing.status === "sold"
                       ? "Item already sold"
-                      : chatData.offers &&
-                          chatData.offers.length > 0 &&
-                          chatData.offers[0].status === "pending"
+                      : activeOffer
                         ? "Pending offer exists"
                         : "Make offer"
                   }
                   disabled={
-                    chatData.listing.status === "sold" ||
-                    (chatData.offers &&
-                      chatData.offers.length > 0 &&
-                      chatData.offers[0].status === "pending")
+                    chatData.listing.status === "sold" || activeOffer !== null
                   }
                   className={`p-2 rounded-lg transition-all active:scale-95 group cursor-pointer ${
-                    chatData.listing.status === "sold" ||
-                    (chatData.offers &&
-                      chatData.offers.length > 0 &&
-                      chatData.offers[0].status === "pending")
+                    chatData.listing.status === "sold" || activeOffer !== null
                       ? "bg-[#2A2A2A] cursor-not-allowed opacity-50"
                       : "bg-[#2ACFCF] hover:bg-[#26BABA]"
                   }`}
@@ -696,10 +705,7 @@ function Chats() {
                 >
                   <BanknotesIcon
                     className={`w-5 h-5 ${
-                      chatData.listing.status === "sold" ||
-                      (chatData.offers &&
-                        chatData.offers.length > 0 &&
-                        chatData.offers[0].status === "pending")
+                      chatData.listing.status === "sold" || activeOffer !== null
                         ? "text-[#6F767E]"
                         : "text-[#111111]"
                     }`}

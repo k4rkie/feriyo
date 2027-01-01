@@ -122,9 +122,16 @@ function VerifyEmail() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full bg-[#2ACFCF] text-[#111111] px-4 py-2 rounded hover:bg-[#26BABA] transition-colors duration-300 cursor-pointer"
+              className="w-full bg-[#2ACFCF] text-[#111111] px-4 py-2 rounded hover:bg-[#26BABA] transition-colors duration-300 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              Verify
+              {isSubmitting ? (
+                <span className="flex items-center justify-center gap-2">
+                  <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-[#111111]"></span>
+                  Verifying...
+                </span>
+              ) : (
+                "Verify"
+              )}
             </button>
           </form>
           <p className="text-center mt-4 text-[#A1A1A1]">
@@ -133,9 +140,16 @@ function VerifyEmail() {
               type="button"
               onClick={handleResend}
               disabled={isResending}
-              className="text-[#2ACFCF] hover:underline cursor-pointer disabled:opacity-50"
+              className="text-[#2ACFCF] hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Resend
+              {isResending ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="animate-spin rounded-full h-3 w-3 border-b-2 border-[#2ACFCF]"></span>
+                  Resending...
+                </span>
+              ) : (
+                "Resend"
+              )}
             </button>
           </p>
         </div>

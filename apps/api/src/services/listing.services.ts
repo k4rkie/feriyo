@@ -18,6 +18,7 @@ import {
   BadRequestError,
 } from "../errors/index.js";
 import { uploadImage } from "../utils/cloudinary.js";
+import { Server } from "socket.io";
 
 type queryParams = {
   category:

@@ -17,7 +17,8 @@ import userRouter from "./routes/user.routes.js";
 
 const app = express();
 const httpServer = createServer(app);
-initSocket(httpServer);
+const io = initSocket(httpServer);
+app.set("io", io);
 
 // Middlewares
 app.disable("x-powered-by");

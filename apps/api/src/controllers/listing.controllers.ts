@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from "express";
+import type { Server } from "socket.io";
 import {
   createListing,
   deleteListing,
@@ -14,6 +15,10 @@ import {
   getListingsQuerySchema,
   makeOfferSchema,
 } from "../validators/listings.validator.js";
+import {
+  notifyOfferUpdate,
+  toOfferPayload,
+} from "../services/offer.services.js";
 
 const getListingsController = async (
   req: Request,
@@ -192,6 +197,7 @@ const makeOfferContoller = async (
 ) => {
   const listingId = String(req.params.listingId);
   const userId = req.user!.userId;
+  const io = req.app.get("io") as Server;
 
   const makeOfferDetail = makeOfferSchema.safeParse(req.body);
   if (!makeOfferDetail.success) {
@@ -205,6 +211,7 @@ const makeOfferContoller = async (
   }
   try {
     const newOffer = await makeOffer(makeOfferDetail.data, listingId, userId);
+    notifyOfferUpdate(toOfferPayload(newOffer), io);
     return res.status(201).json({
       success: true,
       message: "Offer made successfully",

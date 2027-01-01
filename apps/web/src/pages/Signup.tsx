@@ -119,10 +119,17 @@ function Signup() {
 
             <button
               type="submit"
-              className="w-full mt-2 bg-[#2ACFCF] text-[#111111] px-4 py-2 rounded hover:bg-[#26BABA] transition-colors duration-300 cursor-pointer"
+              className="w-full mt-2 bg-[#2ACFCF] text-[#111111] px-4 py-2 rounded hover:bg-[#26BABA] transition-colors duration-300 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               disabled={isSubmitting}
             >
-              Sign Up
+              {isSubmitting ? (
+                <span className="flex items-center justify-center gap-2">
+                  <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-[#111111]"></span>
+                  Signing up...
+                </span>
+              ) : (
+                "Sign Up"
+              )}
             </button>
           </form>
           <p className="text-center mt-4 text-[#A1A1A1]">

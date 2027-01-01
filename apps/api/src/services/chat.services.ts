@@ -179,7 +179,9 @@ const getChatData = async (chatId: string, userId: string) => {
     .where(eq(messagesTable.chatId, chatId))
     .orderBy(asc(messagesTable.createdAt));
 
-  return { chatData, messages };
+  const { offers, ...chat } = chatData;
+
+  return { chatData: { ...chat, offer: offers[0] ?? null }, messages };
 };
 
 const handleNewMessage = async (newMessageData: newMessageObj, io: Server) => {

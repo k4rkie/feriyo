@@ -1,4 +1,5 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
+import type { OfferPayload } from "@feriyo/shared";
 import { db } from "../db/db.js";
 import {
   offersTable,
@@ -11,8 +12,9 @@ import {
   UnauthorizedError,
   BadRequestError,
 } from "../errors/index.js";
+import { Server } from "socket.io";
 
-export const updateOfferStatus = async (
+const updateOfferStatus = async (
   offerId: string,
   newStatus: "accepted" | "rejected" | "cancelled",
   userId: string,
@@ -81,11 +83,14 @@ export const updateOfferStatus = async (
       messageContent = `Offer of Rs. ${offer.price} was cancelled.`;
     }
 
-    await tx.insert(messagesTable).values({
-      chatId: offer.chatId,
-      senderId: userId,
-      content: messageContent,
-    });
+    const [systemMessage] = await tx
+      .insert(messagesTable)
+      .values({
+        chatId: offer.chatId,
+        senderId: userId,
+        content: messageContent,
+      })
+      .returning();
 
     if (newStatus === "accepted") {
       const [soldListing] = await tx
@@ -128,6 +133,25 @@ export const updateOfferStatus = async (
       }
     }
 
-    return updatedOffer;
+    return { updatedOffer, systemMessage };
   });
 };
+
+const toOfferPayload = (
+  offer: typeof offersTable.$inferSelect,
+): OfferPayload => ({
+  offerId: offer.offerId,
+  chatId: offer.chatId,
+  proposedBy: offer.proposedBy,
+  price: offer.price,
+  status: offer.status,
+  createdAt: offer.createdAt
+    ? offer.createdAt.toISOString()
+    : new Date().toISOString(),
+});
+
+const notifyOfferUpdate = (offer: OfferPayload, io: Server) => {
+  io.to(offer.chatId).emit("offerUpdated", offer);
+};
+
+export { updateOfferStatus, toOfferPayload, notifyOfferUpdate };

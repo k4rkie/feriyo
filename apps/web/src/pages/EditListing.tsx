@@ -402,10 +402,17 @@ function EditListing() {
         <div className="mt-4 flex gap-4">
           <button
             type="submit"
-            className="w-full px-4 py-2 rounded-md bg-[#2ACFCF] text-[#111111] hover:bg-[#26BABA] transition-colors duration-300 cursor-pointer"
+            className="w-full px-4 py-2 rounded-md bg-[#2ACFCF] text-[#111111] hover:bg-[#26BABA] transition-colors duration-300 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             disabled={isSubmitting}
           >
-            Save
+            {isSubmitting ? (
+              <span className="flex items-center justify-center gap-2">
+                <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-[#111111]"></span>
+                Saving...
+              </span>
+            ) : (
+              "Save"
+            )}
           </button>
           <button
             type="button"
