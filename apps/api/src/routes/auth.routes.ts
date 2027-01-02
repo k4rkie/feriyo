@@ -7,13 +7,24 @@ import {
   verifyEmailContorller,
   resendOtpController,
 } from "../controllers/auth.controllers.js";
+import { authLimiter } from "../middlewares/ratelimiter.js";
 
 const authRouter = Router();
 
-authRouter.post("/signup", express.json(), signupController);
-authRouter.post("/verify-email", express.json(), verifyEmailContorller);
-authRouter.post("/resend-otp", express.json(), resendOtpController);
-authRouter.post("/login", express.json(), loginController);
+authRouter.post("/signup", authLimiter, express.json(), signupController);
+authRouter.post(
+  "/verify-email",
+  authLimiter,
+  express.json(),
+  verifyEmailContorller,
+);
+authRouter.post(
+  "/resend-otp",
+  authLimiter,
+  express.json(),
+  resendOtpController,
+);
+authRouter.post("/login", authLimiter, express.json(), loginController);
 authRouter.post("/logout", express.json(), logoutController);
 authRouter.get("/refresh", express.json(), refreshController);
 

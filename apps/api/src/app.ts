@@ -14,11 +14,16 @@ import offerRouter from "./routes/offer.routes.js";
 import saveRouter from "./routes/save.routes.js";
 import errorHandler from "./middlewares/error.handler.js";
 import userRouter from "./routes/user.routes.js";
+import { apiLimiter } from "./middlewares/ratelimiter.js";
 
 const app = express();
 const httpServer = createServer(app);
 const io = initSocket(httpServer);
 app.set("io", io);
+
+if (process.env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
 
 // Middlewares
 app.disable("x-powered-by");
@@ -28,10 +33,12 @@ app.use(
     credentials: true,
   }),
 );
+
 app.use(express.json());
 app.use(express.urlencoded({ limit: "10mb", extended: true }));
 app.use(cookieParser());
 app.use(logger);
+app.use("/api", apiLimiter);
 
 // Routes
 app.get("/health", (req: Request, res: Response) => {

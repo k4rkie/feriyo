@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import { useAuth } from "../context/auth-context";
 import ListingCard from "../components/ListingCard";
 import { getImageUrl } from "../utils/imageUrl";
+import RateLimit from "./RateLimit";
 
 type Tab = "listings" | "sold";
 
@@ -54,6 +55,8 @@ type UserListings = {
 function UserProfile() {
   const [activeTab, setActiveTab] = useState<Tab>("listings");
   const [isLoading, setIsLoading] = useState(false);
+  const [isRateLimited, setIsRateLimited] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const BASE_URL: string = import.meta.env.VITE_BASE_BACKEND_URL;
   const { username } = useParams();
   const auth = useAuth();
@@ -66,6 +69,7 @@ function UserProfile() {
 
     async function fetchUserProfileData() {
       setIsLoading(true);
+      setIsRateLimited(false);
       try {
         const response = await fetch(`${BASE_URL}/api/users/${username}`, {
           method: "GET",
@@ -75,6 +79,10 @@ function UserProfile() {
             : undefined,
         });
         const result = await response.json();
+        if (response.status === 429) {
+          setIsRateLimited(true);
+          return;
+        }
         if (!response.ok) {
           toast.error(result.message);
           return;
@@ -88,7 +96,16 @@ function UserProfile() {
       }
     }
     fetchUserProfileData();
-  }, [BASE_URL, username, auth.accessToken, auth.isAuthLoading]);
+  }, [BASE_URL, username, auth.accessToken, auth.isAuthLoading, retryCount]);
+
+  if (isRateLimited) {
+    return (
+      <RateLimit
+        message="Too many requests. Please wait a few minutes and try again."
+        onRetry={() => setRetryCount((count) => count + 1)}
+      />
+    );
+  }
 
   if (isLoading || auth.isAuthLoading) {
     return (

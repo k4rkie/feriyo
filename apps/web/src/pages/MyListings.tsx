@@ -3,6 +3,7 @@ import ListingCard from "../components/ListingCard";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/auth-context";
 import toast from "react-hot-toast";
+import RateLimit from "./RateLimit";
 
 type MyListingData = {
   listingId: string;
@@ -22,6 +23,8 @@ type MyListingData = {
 function MyListings() {
   const [listings, setListings] = useState<MyListingData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isRateLimited, setIsRateLimited] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const auth = useAuth();
 
   useEffect(() => {
@@ -29,6 +32,7 @@ function MyListings() {
 
     const fetchListings = async () => {
       setLoading(true);
+      setIsRateLimited(false);
       try {
         const response = await fetch(
           `${import.meta.env.VITE_BASE_BACKEND_URL}/api/listings/me`,
@@ -41,6 +45,10 @@ function MyListings() {
           },
         );
         const result = await response.json();
+        if (response.status === 429) {
+          setIsRateLimited(true);
+          return;
+        }
         if (!response.ok) {
           toast.error(result.message || "Failed to load listings");
           return;
@@ -53,10 +61,19 @@ function MyListings() {
       }
     };
     fetchListings();
-  }, [auth.accessToken, auth.isAuthLoading, auth.user?.userId]);
+  }, [auth.accessToken, auth.isAuthLoading, auth.user?.userId, retryCount]);
 
   if (!auth.isAuthLoading && !auth.user) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (isRateLimited) {
+    return (
+      <RateLimit
+        message="Too many requests. Please wait a few minutes and try again."
+        onRetry={() => setRetryCount((count) => count + 1)}
+      />
+    );
   }
 
   if (loading) {

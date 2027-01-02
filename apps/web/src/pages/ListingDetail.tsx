@@ -9,6 +9,7 @@ import { useAuth } from "../context/auth-context";
 import toast from "react-hot-toast";
 import ConfirmationModal from "../components/ConfirmationModal";
 import { getImageUrl } from "../utils/imageUrl";
+import RateLimit from "./RateLimit";
 type AuthorInfo = {
   userId: string;
   username: string;
@@ -35,6 +36,8 @@ function ListingDetail() {
   const { listingId } = useParams();
   const [listing, setListing] = useState<ListingDetailData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isRateLimited, setIsRateLimited] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const [currentImageIdx, setCurrentImageIdx] = useState(0);
   const [isSaved, setIsSaved] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -115,11 +118,17 @@ function ListingDetail() {
     if (!listingId) return;
 
     const fetchListing = async () => {
+      setLoading(true);
+      setIsRateLimited(false);
       try {
         const response = await fetch(
           `${import.meta.env.VITE_BASE_BACKEND_URL}/api/listings/${listingId}`,
         );
         const result = await response.json();
+        if (response.status === 429) {
+          setIsRateLimited(true);
+          return;
+        }
         setListing(result.data || null);
       } catch {
         toast.error("Unable to load listing detail");
@@ -129,7 +138,16 @@ function ListingDetail() {
     };
 
     fetchListing();
-  }, [listingId, auth.user?.userId]);
+  }, [listingId, auth.user?.userId, retryCount]);
+
+  if (isRateLimited) {
+    return (
+      <RateLimit
+        message="Too many requests. Please wait a few minutes and try again."
+        onRetry={() => setRetryCount((count) => count + 1)}
+      />
+    );
+  }
 
   if (loading) {
     return (
