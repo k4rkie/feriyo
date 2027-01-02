@@ -31,9 +31,13 @@ const errorHandler = (
   }
 
   const isServerError = statusCode >= 500;
+  const requestId = res.locals.requestId ?? "-";
 
   if (isServerError) {
-    console.error(`[Error] ${errorName}: ${message}`, err);
+    console.error(
+      `[Error] reqId=${requestId} ${req.method} ${req.originalUrl} ${errorName}: ${message}`,
+      err,
+    );
   }
 
   const isProduction = process.env.NODE_ENV === "production";
