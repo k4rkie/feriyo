@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import ListingCard from "../components/ListingCard";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
+import RateLimit from "./RateLimit";
 
 type authorInfo = {
   userId: string;
@@ -24,14 +25,13 @@ type ListingData = {
 function Listings() {
   const [listings, setListings] = useState<ListingData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isRateLimited, setIsRateLimited] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const currentPage = Math.max(
-    1,
-    Number(searchParams.get("page") ?? 1) || 1,
-  );
+  const currentPage = Math.max(1, Number(searchParams.get("page") ?? 1) || 1);
   const category = searchParams.get("category");
   const search = searchParams.get("search");
 
@@ -46,6 +46,7 @@ function Listings() {
   useEffect(() => {
     const fetchListings = async () => {
       setLoading(true);
+      setIsRateLimited(false);
       const params = new URLSearchParams();
       params.set("page", String(currentPage));
       if (category) params.set("category", category);
@@ -56,6 +57,11 @@ function Listings() {
           `${BASE_URL}/api/listings?${params.toString()}`,
         );
         const result = await response.json();
+
+        if (response.status === 429) {
+          setIsRateLimited(true);
+          return;
+        }
 
         if (!response.ok) {
           toast.error(result.message || "Failed to load listings");
@@ -71,13 +77,22 @@ function Listings() {
       }
     };
     fetchListings();
-  }, [BASE_URL, category, currentPage, search]);
+  }, [BASE_URL, category, currentPage, search, retryCount]);
 
   const goToPage = (page: number) => {
     const params = new URLSearchParams(searchParams);
     params.set("page", String(page));
     navigate(`/listings?${params.toString()}`);
   };
+
+  if (isRateLimited) {
+    return (
+      <RateLimit
+        message="Too many requests. Please wait a few minutes and try again."
+        onRetry={() => setRetryCount((count) => count + 1)}
+      />
+    );
+  }
 
   if (loading) {
     return (
@@ -111,7 +126,7 @@ function Listings() {
             ))}
           </section>
           <footer className="flex w-full justify-center">
-            {totalPages > 1 &&
+            {totalPages > 1 && (
               <>
                 <button
                   className="ml-2 px-3 py-2 rounded-md bg-[#2ACFCF] text-[#111111] hover:bg-[#26BABA] transition-colors duration-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
@@ -132,7 +147,8 @@ function Listings() {
                 >
                   {" > "}
                 </button>
-              </>}
+              </>
+            )}
           </footer>
         </>
       )}
